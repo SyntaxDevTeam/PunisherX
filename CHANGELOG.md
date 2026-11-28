@@ -68,6 +68,8 @@ See the [Proxy Bridge changelog](docs/proxy-bridge/CHANGELOG.md) for the Velocit
 
 ### Technical changes
 
+* **Canvas support.** The Paper edition uses Folia's region-aware schedulers on Canvas through SyntaxCore `1.5.1-R0.2-SNAPSHOT`. Verified startup with SQLite, `/prx reload` and shutdown on Canvas 26.2 build 994.
+
 * **Message formatting and platform compatibility.**
   * Updated MessageHandler to `1.3.0-R0.4-SNAPSHOT` on Paper/Folia and Spigot. It handles name parsing, component serialization and literal book placeholders while preserving colors, formatting and placeholders in messages, books and player names.
   * One `PunisherX-Paper-*.jar` supports Paper and Folia from Minecraft 1.20.6 through 26.3 and uses the server's Adventure 4 or 5 libraries. On 1.21.7 and later it uses native Minecraft dialogs and the newer login listener. Older supported versions use chat input and the legacy login listener.

@@ -13,7 +13,8 @@ velocity-api = "4.3.1"
 bungeecord-api = "26.1-R0.1-SNAPSHOT"
 brigadier = "1.0.500"
 
-syntaxcore = "1.5.0-R0.1-SNAPSHOT"
+syntaxcore = "1.5.1-R0.2-SNAPSHOT"
+syntaxcoreProxy = "1.5.0-R0.1-SNAPSHOT"
 syntaxdb = "0.1.0-R0.1-SNAPSHOT"
 messagehandler = "1.3.0-R0.4-SNAPSHOT"
 libby = "1.3.2"
@@ -74,7 +75,7 @@ syntaxdb = { module = "pl.syntaxdevteam:syntaxdb", version.ref = "syntaxdb" }
 # Paper, Folia and Spigot (Java 21).
 syntaxcore = { module = "pl.syntaxdevteam:syntaxcore", version.ref = "syntaxcore" }
 # Velocity and BungeeCord (Java 25); bridges currently do not use SyntaxCore.
-syntaxcore-proxy = { module = "pl.syntaxdevteam:syntaxcore-proxy", version.ref = "syntaxcore" }
+syntaxcore-proxy = { module = "pl.syntaxdevteam:syntaxcore-proxy", version.ref = "syntaxcoreProxy" }
 messagehandler-paper = { module = "pl.syntaxdevteam:messageHandler-paper", version.ref = "messagehandler" }
 messagehandler-spigot = { module = "pl.syntaxdevteam:messageHandler-spigot", version.ref = "messagehandler" }
 libby-bukkit = { module = "net.byteflux:libby-bukkit", version.ref = "libby" }
