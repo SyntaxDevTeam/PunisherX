@@ -12,8 +12,6 @@
   </p>
 
 [![Build](https://github.com/SyntaxDevTeam/PunisherX/actions/workflows/buildexplorer.yml/badge.svg?branch=main)](https://github.com/SyntaxDevTeam/PunisherX/actions/workflows/buildexplorer.yml)
-[![Hangar Downloads](https://img.shields.io/hangar/dt/PunisherX?style=flat)](https://hangar.papermc.io/SyntaxDevTeam/PunisherX)
-[![Modrinth Downloads](https://img.shields.io/modrinth/dt/VCNRcwC2)](https://modrinth.com/plugin/punisherx)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **[Download](#-download)** · **[Quick start](#-quick-start)** · **[Documentation](#-documentation)** · **[Changelog](CHANGELOG.md)** · **[Discord](https://discord.gg/Zk6mxv7eMh)**
