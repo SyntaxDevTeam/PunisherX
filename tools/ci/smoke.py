@@ -48,9 +48,13 @@ def configure(directory, p, platform):
     shutil.copyfile(check_artifact(p), plugins / p['filename'])
     shutil.copyfile(ROOT / 'dist' / p['id'] / 'probe.jar', plugins / 'SyntaxLab.jar')
     (directory / 'eula.txt').write_text('eula=true\n')
-    (directory / 'server.properties').write_text('server-ip=127.0.0.1\nserver-port=25565\nonline-mode=true\nlevel-type=minecraft:flat\ngenerate-structures=false\nview-distance=2\nsimulation-distance=2\nspawn-protection=0\nmax-players=2\n')
+    (directory / 'server.properties').write_text('server-ip=127.0.0.1\nserver-port=25565\nonline-mode=true\nlevel-type=minecraft:flat\ngenerator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:plains"}\ngenerate-structures=false\nview-distance=2\nsimulation-distance=2\nspawn-protection=0\nmax-players=2\n')
+    if p['plugin'] == 'LoginCoreX' and platform == 'paper':
+        # Authentication is exercised on an isolated localhost standalone server.
+        path = directory / 'server.properties'
+        path.write_text(path.read_text().replace('online-mode=true', 'online-mode=false'))
     if platform == 'velocity':
-        (directory / 'velocity.toml').write_text('config-version = "2.7"\nbind = "127.0.0.1:25577"\nonline-mode = true\nplayer-info-forwarding-mode = "NONE"\n[servers]\nlobby = "127.0.0.1:25565"\ntry = ["lobby"]\n')
+        (directory / 'velocity.toml').write_text('config-version = "2.7"\nbind = "127.0.0.1:25577"\nonline-mode = true\nplayer-info-forwarding-mode = "NONE"\nforwarding-secret-file = "forwarding.secret"\n[servers]\nlobby = "127.0.0.1:25565"\nfactions = "127.0.0.1:25565"\nminigames = "127.0.0.1:25565"\ntry = ["lobby"]\n')
     if platform == 'bungeecord':
         (directory / 'config.yml').write_text('online_mode: true\nlisteners:\n- host: 127.0.0.1:25577\n  query_enabled: false\n  max_players: 2\n  priorities: [lobby]\nservers:\n  lobby:\n    address: 127.0.0.1:25565\n    restricted: false\nip_forward: false\n')
     if p['project'] == 'punisherx-proxy-bridge':
@@ -59,10 +63,22 @@ def configure(directory, p, platform):
         (data / 'bridge.properties').write_text('host=127.0.0.1\nport=3306\ndatabase=punisherx\nusername=root\npassword=syntaxlab\npoll-interval-ms=1000\n')
 
 
-def boot(directory, p, platform, attempt):
+def runtime_faults(text):
+    # This optional metrics adapter explicitly recovers and disables only telemetry.
+    lines = [line for line in text.splitlines() if not re.search(
+        r'FastStats is unavailable, metrics disabled: ClassNotFoundException: dev\.faststats\.core\.ErrorTracker', line)]
+    return bool(re.search(r'NoClassDefFoundError|ClassNotFoundException|LinkageError|NoSuchMethodError|UnsupportedClassVersionError|Error occurred while (?:enabling|disabling)|Could not (?:load|enable) plugin|Unable to load plugin|Exception in thread', '\n'.join(lines)))
+
+
+def runtime_java(platform, version):
+    # Old Spigot rejects Java 25; old Paper native profilers can crash on it.
+    return '21' if platform in ('paper','spigot','folia') and int(version.split('.')[0]) < 26 else '25'
+
+
+def boot(directory, p, platform, version, attempt):
     result = directory / 'probe-result.txt'
     result.unlink(missing_ok=True)
-    java = os.environ['JAVA_HOME_25_X64'] + '/bin/java'
+    java = os.environ['JAVA_HOME_' + runtime_java(platform, version) + '_X64'] + '/bin/java'
     args = [java,'-Xms512M','-Xmx2G','--enable-native-access=ALL-UNNAMED',
         '-Dsyntaxlab.plugin='+p['plugin'], '-Dsyntaxlab.version='+p['version'],
         '-Dsyntaxlab.id='+p.get('plugin_id',''), '-jar','server.jar']
@@ -94,7 +110,7 @@ def boot(directory, p, platform, attempt):
                     proc.wait()
     text = log_path.read_text(errors='replace')
     # Fail on classloader/linkage faults and lifecycle failures, including during shutdown.
-    if re.search(r'NoClassDefFoundError|ClassNotFoundException|LinkageError|NoSuchMethodError|UnsupportedClassVersionError|Error occurred while (?:enabling|disabling)|Could not (?:load|enable) plugin|Unable to load plugin|Exception in thread', text):
+    if runtime_faults(text):
         raise AssertionError('Runtime or shutdown error; inspect ' + str(log_path))
     return {'boot':attempt, 'result':result.read_text(), 'log':log_path.name}
 
@@ -112,7 +128,7 @@ def main():
     try:
         report['server'] = server_jar(args.platform, args.version, directory)
         configure(directory, p, args.platform)
-        report['boots'] = [boot(directory, p, args.platform, n) for n in (1,2)]
+        report['boots'] = [boot(directory, p, args.platform, args.version, n) for n in (1,2)]
         report['status'] = 'passed'
     except Exception as error:
         report['error'] = str(error)
