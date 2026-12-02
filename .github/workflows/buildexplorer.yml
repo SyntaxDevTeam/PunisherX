@@ -92,6 +92,11 @@ jobs:
       with:
         name: candidates
         path: dist
+    - name: Prepare disposable backend schema for proxy bridges
+      if: matrix.platform == 'velocity' || matrix.platform == 'bungeecord'
+      env:
+        MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+      run: docker exec -i "$MYSQL_CONTAINER" mysql -uroot -psyntaxlab punisherx < tools/ci/bridge-schema.sql
     - name: Start, inspect, stop and restart candidate
       env:
         PRODUCT: ${{ matrix.product }}
