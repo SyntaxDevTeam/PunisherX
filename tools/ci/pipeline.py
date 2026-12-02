@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tomllib
 import urllib.request
+import urllib.error
 import zipfile
 from datetime import datetime, timezone
 
@@ -127,26 +128,49 @@ def check_artifact(p):
 
 def plan():
     matrix = []
+    unavailable = []
+    records = manifest()
     catalog = tomllib.loads((ROOT / 'gradle/libs.versions.toml').read_text())['versions']
-    for p in manifest():
+    for p in records:
         check_artifact(p)
         if p['channel'] != 'snapshot': continue
         targets = p['game_versions'] if p['platform'] in ('paper', 'spigot') else [catalog[p['platform']+'-api'].split('-R')[0]]
+        if p['platform'] == 'spigot':
+            available = []
+            for version in targets:
+                try:
+                    request_json(f'https://hub.spigotmc.org/versions/{version}.json')
+                    available.append(version)
+                except urllib.error.HTTPError as error:
+                    if error.code != 404: raise
+                    unavailable.append({'product':p['id'], 'platform':'spigot', 'version':version, 'reason':'No official BuildTools revision'})
+            if not available: raise ValueError(f'No Spigot revisions for {p["id"]}')
+            p['declared_game_versions'] = p['game_versions']
+            p['game_versions'] = targets = available
+        if p['platform'] == 'paper':
+            groups = request_json('https://fill.papermc.io/v3/projects/paper')['versions']
+            published = {v for group in groups.values() for v in group}
+            unavailable.extend({'product':p['id'], 'platform':'paper', 'version':v, 'reason':'No official distribution'} for v in targets if v not in published)
+            targets = [v for v in targets if v in published]
+            if not targets: raise ValueError(f'No Paper runtimes for {p["id"]}')
+            p['declared_game_versions'] = p['game_versions']
+            p['game_versions'] = targets
         for version in targets:
             matrix.append({'product':p['id'], 'platform':p['platform'], 'version':version})
         if p['folia']:
             # Folia does not ship every Minecraft patch. Record the actual published coverage.
             groups = request_json('https://fill.papermc.io/v3/projects/folia')['versions']
             published = {v for group in groups.values() for v in group}
-            available = [v for v in p['game_versions'] if v in published]
+            available = [v for v in p.get('declared_game_versions', p['game_versions']) if v in published]
             if not available: raise ValueError(f'No Folia runtime for {p["id"]}')
             for version in available:
                 matrix.append({'product':p['id'], 'platform':'folia', 'version':version})
-    output = {'include':matrix}
+    output = {'include':matrix, 'unavailable':unavailable}
     if len(matrix) > 256: raise ValueError('GitHub matrix limit exceeded')
+    (ROOT / 'dist/manifest.json').write_text(json.dumps(records, indent=2) + '\n')
     (ROOT / 'dist/coverage.json').write_text(json.dumps(output, indent=2) + '\n')
     with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
-        out.write('matrix=' + json.dumps(output, separators=(',', ':')) + '\n')
+        out.write('matrix=' + json.dumps({'include':matrix}, separators=(',', ':')) + '\n')
         out.write('has_snapshot=' + str(bool(matrix)).lower() + '\n')
 
 def publish():

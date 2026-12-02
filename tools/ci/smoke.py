@@ -114,6 +114,11 @@ def main():
         configure(directory, p, args.platform)
         report['boots'] = [boot(directory, p, args.platform, n) for n in (1,2)]
         report['status'] = 'passed'
+    except Exception as error:
+        report['error'] = str(error)
+        for logfile in directory.glob('boot-*.log'):
+            print('\n' + logfile.name + ':\n' + '\n'.join(logfile.read_text(errors='replace').splitlines()[-100:]), flush=True)
+        raise
     finally:
         (directory / 'report.json').write_text(json.dumps(report, indent=2)+'\n')
 

@@ -58,7 +58,7 @@ class ContractTests(unittest.TestCase):
             (root/'gradle/libs.versions.toml').write_text('[versions]\n')
             (root/'dist').mkdir()
             p={'id':'paper','channel':'snapshot','platform':'paper','game_versions':['1.20.6','26.3'],'folia':False}
-            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[p]), patch.object(pipeline,'check_artifact'), patch.dict(os.environ,{'GITHUB_OUTPUT':str(root/'output')}):
+            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[p]), patch.object(pipeline,'check_artifact'), patch.object(pipeline,'request_json',return_value={'versions':{'test':['1.20.6','26.3']}}), patch.dict(os.environ,{'GITHUB_OUTPUT':str(root/'output')}):
                 pipeline.plan()
                 rows=json.loads((root/'dist/coverage.json').read_text())['include']
                 self.assertEqual([row['version'] for row in rows],p['game_versions'])
@@ -69,7 +69,7 @@ class ContractTests(unittest.TestCase):
             (root/'gradle/libs.versions.toml').write_text('[versions]\n')
             (root/'dist').mkdir()
             p={'id':'paper','channel':'snapshot','platform':'paper','game_versions':['26.3'],'folia':True}
-            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[p]), patch.object(pipeline,'check_artifact'), patch.object(pipeline,'request_json',return_value={'versions':{'1.21':['1.21.8']}}):
+            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[p]), patch.object(pipeline,'check_artifact'), patch.object(pipeline,'request_json',side_effect=[{'versions':{'26':['26.3']}},{'versions':{'1.21':['1.21.8']}}]):
                 with self.assertRaises(ValueError): pipeline.plan()
     def test_publish_requires_token(self):
         with patch.dict(os.environ,{'BUILD_CI_TOKEN':''}):
@@ -78,5 +78,20 @@ class ContractTests(unittest.TestCase):
         with patch.object(pipeline,'manifest',return_value=[{'channel':'dev'}]), patch.object(pipeline.subprocess,'run') as command:
             pipeline.release()
             command.assert_not_called()
+
+    def test_unavailable_paper_version_is_reported_and_not_advertised(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            (root/'gradle').mkdir()
+            (root/'gradle/libs.versions.toml').write_text('[versions]\n')
+            (root/'dist').mkdir()
+            p={'id':'paper','channel':'snapshot','platform':'paper','game_versions':['1.21.2','26.3'],'folia':False}
+            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[p]), patch.object(pipeline,'check_artifact'), patch.object(pipeline,'request_json',return_value={'versions':{'26':['26.3']}}), patch.dict(os.environ,{'GITHUB_OUTPUT':str(root/'output')}):
+                pipeline.plan()
+                coverage=json.loads((root/'dist/coverage.json').read_text())
+                self.assertEqual(p['game_versions'],['26.3'])
+                self.assertEqual(coverage['unavailable'][0]['version'],'1.21.2')
+                matrix=json.loads((root/'output').read_text().splitlines()[0].split('=',1)[1])
+                self.assertEqual(set(matrix),{'include'})
 
 if __name__ == '__main__': unittest.main()
