@@ -1,0 +1,82 @@
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import pipeline
+
+class ContractTests(unittest.TestCase):
+    def test_snapshot_with_optional_revision(self):
+        for value in ('1.5.9-SNAPSHOT','1.9.1-R0.1-SNAPSHOT','1.0-SNAPSHOT-12'):
+            self.assertEqual(pipeline.channel(value), 'snapshot')
+    def test_same_version_always_remains_snapshot(self):
+        self.assertEqual([pipeline.channel('1.0-SNAPSHOT') for _ in range(3)], ['snapshot']*3)
+    def test_non_snapshot_never_becomes_stable_release(self):
+        for value in ('1.0','1.0-DEV','1.0-WIP','1.0-BETA','1.0-RC1'):
+            self.assertEqual(pipeline.channel(value),'dev')
+    def test_version_set_excludes_other_numbers_and_comments(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            (root/'checker.kt').write_text('val SUPPORTED_VERSIONS = setOf(SemanticVersion(1,21,0), SemanticVersion(26,3,0))\n// SemanticVersion(99,99,99)\nval unrelated = SemanticVersion(1,2,3)')
+            with patch.object(pipeline,'ROOT',root):
+                self.assertEqual(pipeline.versions('checker.kt'), ['1.21','26.3'])
+    def test_invalid_or_empty_compatibility_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            with patch.object(pipeline,'ROOT',root):
+                for source in ('val SUPPORTED_VERSIONS = setOf()', 'val SUPPORTED_VERSIONS = setOf(other())', '"26.3"'):
+                    (root/'checker.kt').write_text(source)
+                    with self.assertRaises(ValueError): pipeline.versions('checker.kt')
+    def test_proxy_does_not_claim_backend_versions(self):
+        self.assertEqual(pipeline.versions(''),[])
+    def test_modified_candidate_cannot_be_published(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            path=root/'dist/paper/plugin.jar'
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b'original')
+            p={'id':'paper','filename':'plugin.jar','sha256':pipeline.sha256(path),'size':8}
+            with patch.object(pipeline,'ROOT',root):
+                self.assertEqual(pipeline.check_artifact(p),path)
+                path.write_bytes(b'modified')
+                with self.assertRaises(ValueError): pipeline.check_artifact(p)
+    def test_dev_matrix_skips_runtime_without_network(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            (root/'gradle').mkdir()
+            (root/'gradle/libs.versions.toml').write_text('[versions]\n')
+            (root/'dist').mkdir()
+            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[{'channel':'dev'}]), patch.object(pipeline,'check_artifact'), patch.object(pipeline,'request_json') as network, patch.dict(os.environ,{'GITHUB_OUTPUT':str(root/'output')}):
+                pipeline.plan()
+                network.assert_not_called()
+                self.assertIn('has_snapshot=false',(root/'output').read_text())
+    def test_snapshot_matrix_covers_every_declared_primary_version(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            (root/'gradle').mkdir()
+            (root/'gradle/libs.versions.toml').write_text('[versions]\n')
+            (root/'dist').mkdir()
+            p={'id':'paper','channel':'snapshot','platform':'paper','game_versions':['1.20.6','26.3'],'folia':False}
+            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[p]), patch.object(pipeline,'check_artifact'), patch.dict(os.environ,{'GITHUB_OUTPUT':str(root/'output')}):
+                pipeline.plan()
+                rows=json.loads((root/'dist/coverage.json').read_text())['include']
+                self.assertEqual([row['version'] for row in rows],p['game_versions'])
+    def test_missing_folia_coverage_blocks_snapshot(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            (root/'gradle').mkdir()
+            (root/'gradle/libs.versions.toml').write_text('[versions]\n')
+            (root/'dist').mkdir()
+            p={'id':'paper','channel':'snapshot','platform':'paper','game_versions':['26.3'],'folia':True}
+            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[p]), patch.object(pipeline,'check_artifact'), patch.object(pipeline,'request_json',return_value={'versions':{'1.21':['1.21.8']}}):
+                with self.assertRaises(ValueError): pipeline.plan()
+    def test_publish_requires_token(self):
+        with patch.dict(os.environ,{'BUILD_CI_TOKEN':''}):
+            with self.assertRaisesRegex(ValueError,'Missing BUILD_CI_TOKEN'): pipeline.publish()
+    def test_no_prerelease_for_dev(self):
+        with patch.object(pipeline,'manifest',return_value=[{'channel':'dev'}]), patch.object(pipeline.subprocess,'run') as command:
+            pipeline.release()
+            command.assert_not_called()
+
+if __name__ == '__main__': unittest.main()

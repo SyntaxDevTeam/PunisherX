@@ -1,0 +1,120 @@
+"""Bounded runtime smoke test of the exact staged candidate, including a clean restart."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import time
+import zipfile
+from pipeline import ROOT, check_artifact, download, manifest, request_json, sha256
+
+
+def server_jar(platform, version, directory):
+    jar = directory / 'server.jar'
+    if platform == 'spigot':
+        build = directory / 'buildtools'
+        build.mkdir()
+        download('https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar', build / 'BuildTools.jar')
+        java_home = os.environ['JAVA_HOME_25_X64' if int(version.split('.')[0]) >= 26 else 'JAVA_HOME_21_X64']
+        env = dict(os.environ, JAVA_HOME=java_home, PATH=java_home+'/bin:'+os.environ['PATH'])
+        with (directory / 'buildtools.log').open('w') as log:
+            subprocess.run([java_home+'/bin/java','-jar','BuildTools.jar','--rev',version,'--compile','SPIGOT'],
+                cwd=build, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=3600)
+        built = build / f'spigot-{version}.jar'
+        shutil.copyfile(built, jar)
+        return {'source':'Spigot BuildTools', 'version':version, 'sha256':sha256(jar)}
+    if platform == 'bungeecord':
+        build = request_json('https://ci.md-5.net/job/BungeeCord/lastSuccessfulBuild/api/json')
+        artifact = next(a for a in build['artifacts'] if a['fileName'] == 'BungeeCord.jar')
+        url = f'https://ci.md-5.net/job/BungeeCord/{build["number"]}/artifact/{artifact["relativePath"]}'
+        download(url, jar)
+        # Bungee Jenkins does not publish per-game distributions: record exact tested build.
+        return {'source':url, 'build':build['number'], 'requested_api':version, 'sha256':sha256(jar)}
+    builds = request_json(f'https://fill.papermc.io/v3/projects/{platform}/versions/{version}/builds')
+    if not isinstance(builds, list) or not builds:
+        raise ValueError(f'No {platform} build for exactly {version}; no version fallback permitted')
+    chosen = next((b for b in builds if b['channel'] == 'STABLE'), builds[0])
+    artifact = chosen['downloads']['server:default']
+    checksum = artifact['checksums']['sha256']
+    download(artifact['url'], jar, checksum)
+    return {'source':artifact['url'], 'build':chosen['id'], 'channel':chosen['channel'], 'version':version, 'sha256':checksum}
+
+
+def configure(directory, p, platform):
+    plugins = directory / 'plugins'
+    plugins.mkdir()
+    shutil.copyfile(check_artifact(p), plugins / p['filename'])
+    shutil.copyfile(ROOT / 'dist' / p['id'] / 'probe.jar', plugins / 'SyntaxLab.jar')
+    (directory / 'eula.txt').write_text('eula=true\n')
+    (directory / 'server.properties').write_text('server-ip=127.0.0.1\nserver-port=25565\nonline-mode=true\nlevel-type=minecraft:flat\ngenerate-structures=false\nview-distance=2\nsimulation-distance=2\nspawn-protection=0\nmax-players=2\n')
+    if platform == 'velocity':
+        (directory / 'velocity.toml').write_text('config-version = "2.7"\nbind = "127.0.0.1:25577"\nonline-mode = true\nplayer-info-forwarding-mode = "NONE"\n[servers]\nlobby = "127.0.0.1:25565"\ntry = ["lobby"]\n')
+    if platform == 'bungeecord':
+        (directory / 'config.yml').write_text('online_mode: true\nlisteners:\n- host: 127.0.0.1:25577\n  query_enabled: false\n  max_players: 2\n  priorities: [lobby]\nservers:\n  lobby:\n    address: 127.0.0.1:25565\n    restricted: false\nip_forward: false\n')
+    if p['project'] == 'punisherx-proxy-bridge':
+        data = plugins / ('punisherxbridge' if platform == 'velocity' else 'PunisherXBridge')
+        data.mkdir()
+        (data / 'bridge.properties').write_text('host=127.0.0.1\nport=3306\ndatabase=punisherx\nusername=root\npassword=syntaxlab\npoll-interval-ms=1000\n')
+
+
+def boot(directory, p, platform, attempt):
+    result = directory / 'probe-result.txt'
+    result.unlink(missing_ok=True)
+    java = os.environ['JAVA_HOME_25_X64'] + '/bin/java'
+    args = [java,'-Xms512M','-Xmx2G','--enable-native-access=ALL-UNNAMED',
+        '-Dsyntaxlab.plugin='+p['plugin'], '-Dsyntaxlab.version='+p['version'],
+        '-Dsyntaxlab.id='+p.get('plugin_id',''), '-jar','server.jar']
+    if platform in ('paper','spigot','folia'): args.append('--nogui')
+    log_path = directory / f'boot-{attempt}.log'
+    passed = False
+    with log_path.open('w') as log:
+        proc = subprocess.Popen(args, cwd=directory, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, text=True)
+        try:
+            deadline = time.monotonic() + 300
+            while time.monotonic() < deadline and proc.poll() is None:
+                if result.exists():
+                    if not result.read_text().startswith('PASS '):
+                        raise AssertionError(result.read_text())
+                    passed = True
+                    time.sleep(5)
+                    break
+                time.sleep(1)
+            if not passed: raise AssertionError('Runtime probe missing or server exited before readiness')
+            proc.stdin.write('end\n' if platform == 'bungeecord' else 'shutdown\n' if platform == 'velocity' else 'stop\n')
+            proc.stdin.flush()
+            if proc.wait(timeout=90) != 0: raise AssertionError('Unclean server shutdown')
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                try: proc.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+    text = log_path.read_text(errors='replace')
+    # Fail on classloader/linkage faults and lifecycle failures, including during shutdown.
+    if re.search(r'NoClassDefFoundError|ClassNotFoundException|LinkageError|NoSuchMethodError|UnsupportedClassVersionError|Error occurred while (?:enabling|disabling)|Could not (?:load|enable) plugin|Unable to load plugin|Exception in thread', text):
+        raise AssertionError('Runtime or shutdown error; inspect ' + str(log_path))
+    return {'boot':attempt, 'result':result.read_text(), 'log':log_path.name}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--product', required=True)
+    parser.add_argument('--platform', required=True)
+    parser.add_argument('--version', required=True)
+    args = parser.parse_args()
+    p = next(p for p in manifest() if p['id'] == args.product)
+    directory = ROOT / 'runtime' / (args.product+'-'+args.platform+'-'+args.version)
+    directory.mkdir(parents=True, exist_ok=False)
+    report = {'product':p['id'], 'platform':args.platform, 'version':args.version, 'candidate_sha256':p['sha256'], 'status':'failed'}
+    try:
+        report['server'] = server_jar(args.platform, args.version, directory)
+        configure(directory, p, args.platform)
+        report['boots'] = [boot(directory, p, args.platform, n) for n in (1,2)]
+        report['status'] = 'passed'
+    finally:
+        (directory / 'report.json').write_text(json.dumps(report, indent=2)+'\n')
+
+if __name__ == '__main__': main()

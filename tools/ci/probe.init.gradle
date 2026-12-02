@@ -1,0 +1,12 @@
+allprojects { p ->
+    p.plugins.withId('java') {
+        p.tasks.register('syntaxLabProbeClasses', JavaCompile) {
+            source p.rootProject.file('tools/ci/' + p.providers.gradleProperty('syntaxLabProbe').getOrElse('Probe') + '.java')
+            classpath = p.configurations.compileClasspath
+            destinationDirectory.set(p.layout.buildDirectory.dir('syntaxlab-probe'))
+            options.release.set(21)
+            options.compilerArgs.add('-proc:none')
+            javaCompiler.set(p.javaToolchains.compilerFor { languageVersion.set(JavaLanguageVersion.of(25)) })
+        }
+    }
+}

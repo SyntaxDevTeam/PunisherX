@@ -1,0 +1,33 @@
+# SyntaxDevTeam CI contract
+
+The same contract applies to CleanerX, PunisherX (including proxy bridges), GraveDiggerX, LoginCoreX and PlotsX.
+
+- Every branch push and pull request builds and verifies all distributable modules. Existing project-specific tests remain mandatory.
+- If a module version contains `SNAPSHOT` (case-insensitive), every push of that version uses channel `snapshot`. No version bump, special commit message or manually created tag is required.
+- All other versions use channel `dev`. CI never chooses channel `release`, including for versions without a suffix. Stable publishing and external portal distribution belong to miniPORTAL.
+- Pull requests and manual workflow runs validate candidates without publishing them.
+- Distribution names are `Plugin-Platform-Version[-Revision]-SNAPSHOT.jar`. Bridge artifacts use `PunisherXBridge-Platform-Version.jar`. Build identifiers are metadata, not modifications to the plugin version.
+
+## Build and verification
+
+`products.json` defines an exact Gradle project, distribution path, artifact name and supported-version source for each product. A missing distribution or unresolved version stops the pipeline. CI stages only the exact expected archive, never the largest/newest arbitrary JAR. `manifest.json` records its SHA-256, size, version and channel.
+
+Snapshot candidates run on every explicitly declared primary Paper/Spigot version in `SUPPORTED_VERSIONS`. The original bytes are used on every runtime; CI does not silently recompile a different binary to make a compatibility test pass. This intentionally detects NMS binaries that cannot support their advertised version set (especially LoginCoreX). Such a failure must be resolved by version-specific distribution support or a corrected compatibility declaration before publication.
+
+When a Paper descriptor declares `folia-supported: true`, the matrix additionally tests every declared Minecraft version for which Folia publishes a build. Folia has no distribution for every Minecraft patch; `coverage.json` records the actual required cells. No available overlapping Folia version is an error. Unsupported/unavailable primary Paper/Spigot versions fail instead of falling back to another Minecraft version. A descriptor without Folia support is not silently advertised as Folia-compatible.
+
+Velocity tests the API version in the version catalog. BungeeCord tests the current official successful Jenkins distribution and records the exact build/hash, since Jenkins does not offer a distribution per supported Minecraft version. These are proxy lifecycle tests, not a claim that every backend protocol or player handshake was tested.
+
+Each disposable server/proxy loads a separate Java probe. It checks plugin enablement and initialized plugin-specific services (filter/API, punishment database/API, graves manager, plots API, authentication message handler, proxy authentication API or bridge database). It then stops cleanly and repeats the checks after a restart using the same data folder. PunisherX bridge jobs receive an isolated MySQL service. Servers bind localhost and retain online authentication. No production service or player data is used.
+
+This is the first SyntaxLab lifecycle/compatibility gate. It complements, rather than replaces, existing unit, database and protocol tests. It does not simulate real premium logins, players, inventory GUIs, complete punishment flows or the optional two-player PlotsX acceptance harness. The PlotsX acceptance artifacts continue to compile in the existing verification stage.
+
+Runtime failures, unavailable distributions, missing probes, timeouts, classloader errors and unclean shutdowns block publication. Logs and JSON reports are uploaded even on failure. Local tests: `python3 -m unittest discover -s tools/ci -p 'test_*.py' -v`.
+
+## Publication
+
+Publication waits for the entire snapshot matrix (if present) and every existing verification step. It downloads the staged candidates and rechecks their hashes; there is no rebuild between runtime testing and upload. Build Explorer continues to use `BUILD_CI_TOKEN` and `/api/v2/builds/ci/{project}`.
+
+A snapshot build creates a GitHub prerelease tagged `snapshot-{run_number}-{commit_sha_prefix}`, with GitHub-generated release notes and the original candidate JARs, SHA256SUMS, manifest and coverage matrix. A rerun resumes the same tag. GitHub's token needs `contents: write` only in the publication job. No token is provided to PR execution. Build Explorer and GitHub are separate external systems: a failure between their uploads may require rerunning the publication job; there is no cross-service transaction.
+
+All matrix cells currently require Java 25 to run plugin/runtime libraries; Java 21 is also installed for BuildTools revisions that require it. Downloads use official PaperMC Fill v3, Spigot BuildTools and BungeeCord Jenkins sources. PaperMC downloads are checked against the supplied SHA-256. Exact server build identities are retained in each runtime report.
