@@ -4,6 +4,10 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.gradle.api.file.DuplicatesStrategy
 
 plugins {
+    kotlin("jvm")
+    id("com.gradleup.shadow")
+    `maven-publish`
+    id("org.jetbrains.dokka-javadoc")
     id("io.papermc.hangar-publish-plugin")
     id("xyz.jpenilla.run-paper")
     id("pl.syntaxdevteam.plugindeployer")

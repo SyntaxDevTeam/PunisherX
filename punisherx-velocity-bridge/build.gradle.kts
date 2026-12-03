@@ -2,6 +2,13 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.gradle.api.file.DuplicatesStrategy
 
+plugins {
+    kotlin("jvm")
+    id("com.gradleup.shadow")
+    `maven-publish`
+    id("org.jetbrains.dokka-javadoc")
+}
+
 repositories {
     maven("https://nexus.syntaxdevteam.pl/repository/maven-snapshots/")
     maven("https://nexus.syntaxdevteam.pl/repository/maven-releases/")

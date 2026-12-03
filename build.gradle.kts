@@ -22,11 +22,6 @@ val databaseRuntimeDependencies = listOf(libs.syntaxdb.core, libs.hikari, libs.m
     libs.postgresql.jdbc, libs.mssql.jdbc, libs.sqlite.jdbc, libs.kotlin.stdlib)
 
 subprojects {
-    apply(plugin = "org.jetbrains.kotlin.jvm")
-    apply(plugin = "com.gradleup.shadow")
-    apply(plugin = "maven-publish")
-    apply(plugin = "org.jetbrains.dokka-javadoc")
-
     // SQLite JDBC loads its native library from the test runtime classpath.
     tasks.withType<Test>().configureEach {
         jvmArgs("--enable-native-access=ALL-UNNAMED")
@@ -36,9 +31,11 @@ subprojects {
     version = if (name.endsWith("-bridge")) bridgeVersion else rootProject.version
 
     if (name in setOf("punisherx-paper", "punisherx-spigot")) {
-        extensions.configure<KotlinJvmProjectExtension> {
-            sourceSets.named("test") {
-                kotlin.srcDir(rootProject.file("tests/server/kotlin"))
+        pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
+            extensions.configure<KotlinJvmProjectExtension> {
+                sourceSets.named("test") {
+                    kotlin.srcDir(rootProject.file("tests/server/kotlin"))
+                }
             }
         }
         // Mirrors the explicit runtime manifests, without optional mapping/coroutine modules.
@@ -80,9 +77,8 @@ subprojects {
     val verifyDatabaseBundle = tasks.register("verifyDatabaseBundle") {
         group = "verification"
         description = "Checks the database runtime packaging contract for server and proxy JARs"
-        val bundle = tasks.named<ShadowJar>("shadowJar")
-        dependsOn(bundle)
         doLast {
+            val bundle = tasks.named<ShadowJar>("shadowJar")
             val required = listOf(
                 "pl/syntaxdevteam/syntaxdb/Database.class",
                 "com/zaxxer/hikari/HikariDataSource.class",
@@ -156,5 +152,8 @@ subprojects {
             }
         }
     }
-    tasks.named("check") { dependsOn(verifyDatabaseBundle) }
+    pluginManager.withPlugin("com.gradleup.shadow") {
+        verifyDatabaseBundle.configure { dependsOn(tasks.named("shadowJar")) }
+        tasks.named("check") { dependsOn(verifyDatabaseBundle) }
+    }
 }
