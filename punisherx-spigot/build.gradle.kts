@@ -232,8 +232,8 @@ tasks.processResources {
     )
     inputs.properties(props + runtimeLibraryVersions)
     filteringCharset = "UTF-8"
-    filesMatching(listOf("plugin.yml")) {
-        expand(props + runtimeLibraryVersions)
+    filesMatching("plugin.yml") {
+        expand(props)
     }
     filesMatching("spigot-libraries.yml") {
         expand(runtimeLibraryVersions)
@@ -257,7 +257,7 @@ tasks.named<ShadowJar>("shadowJar") {
 
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
-    // Bukkit loads Kotlin before constructing our Kotlin plugin entry point.
+    // Libby supplies Kotlin before the Kotlin entry point initializes.
     dependencies {
         exclude(dependency("org.jetbrains.kotlin:kotlin-stdlib"))
         exclude(dependency("org.jetbrains.kotlin:kotlin-stdlib-jdk7"))

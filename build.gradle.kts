@@ -12,7 +12,7 @@ plugins {
 }
 
 group = "pl.syntaxdevteam.punisher"
-version = "1.9.0-R0.4-SNAPSHOT"
+version = "1.9.1-DEV"
 description = "Advanced punishment system for Minecraft servers with commands like warn, mute, jail, ban, kick and more."
 
 val bridgeVersion = "1.2.1-R0.1-SNAPSHOT"
@@ -123,8 +123,13 @@ subprojects {
                         }
                     }
                     if (platform == "spigot") {
+                        check(text.contains("org.jetbrains.kotlin:kotlin-stdlib:${libs.versions.kotlin.get()}")) {
+                            "Libby must load the Kotlin runtime on Spigot"
+                        }
                         val descriptor = jar.getInputStream(jar.getEntry("plugin.yml")).bufferedReader().use { it.readText() }
-                        check(descriptor.contains("org.jetbrains.kotlin:kotlin-stdlib:")) { "Spigot must bootstrap Kotlin before Libby" }
+                        check(!descriptor.contains("org.jetbrains.kotlin:kotlin-stdlib")) {
+                            "Spigot must load Kotlin through Libby"
+                        }
                     }
                 } else if (project.name == "punisherx-velocity-bridge") {
                     check(bundle.get().archiveFile.get().asFile.length() < 10_000_000) {

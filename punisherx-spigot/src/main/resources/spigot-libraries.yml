@@ -6,6 +6,8 @@ repositories:
   faststatsReleases: "https://repo.faststats.dev/releases"
 
 libraries:
+  # Load Kotlin first so its classes take precedence over copies in runtime dependencies.
+  - org.jetbrains.kotlin:kotlin-stdlib:${kotlinVersion}
   # Basic libraries
   - org.eclipse.aether:aether-api:${aetherVersion}
   - org.yaml:snakeyaml:${snakeyamlVersion}

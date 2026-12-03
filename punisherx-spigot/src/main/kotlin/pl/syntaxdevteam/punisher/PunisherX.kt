@@ -5,7 +5,6 @@ import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.event.HandlerList
 import org.bukkit.event.Listener
 import org.bukkit.plugin.Plugin
-import org.bukkit.plugin.java.JavaPlugin
 import pl.syntaxdevteam.core.SyntaxCore
 import pl.syntaxdevteam.core.logging.Logger
 import pl.syntaxdevteam.core.manager.PluginManagerX
@@ -34,7 +33,7 @@ import pl.syntaxdevteam.punisher.gui.materials.GuiMaterialResolver
 import pl.syntaxdevteam.punisher.hooks.DiscordBridge
 import pl.syntaxdevteam.punisher.hooks.DiscordWebhook
 import pl.syntaxdevteam.punisher.hooks.HookHandler
-import pl.syntaxdevteam.punisher.inits.loader.LibraryLoader
+import pl.syntaxdevteam.punisher.inits.loader.SpigotPluginBootstrap
 import pl.syntaxdevteam.punisher.listeners.PlayerJoinListener
 import pl.syntaxdevteam.punisher.loader.PluginRegistrations
 import pl.syntaxdevteam.punisher.loader.PluginInitializer
@@ -56,9 +55,7 @@ import pl.syntaxdevteam.punisher.identity.PlayerIdentity
 import pl.syntaxdevteam.punisher.identity.PlayerIdentityDirectory
 import pl.syntaxdevteam.punisher.messages.PunisherMessages
 
-class PunisherX : JavaPlugin(), Listener {
-    private lateinit var libraryLoader: LibraryLoader
-
+class PunisherX : SpigotPluginBootstrap(), Listener {
     private val fastStatsBridge: FastStatsBridge by lazy {
         FastStatsBridge(this, "face5edae5524c9d98184b87d9f48aeb")
     }
@@ -68,7 +65,6 @@ class PunisherX : JavaPlugin(), Listener {
     private lateinit var pluginInitializer: PluginInitializer
 
     lateinit var logger: Logger
-    // Spigot supplies runtime libraries only after the plugin instance is constructed.
     lateinit var bookManager: BookManager
         private set
 
@@ -113,9 +109,7 @@ class PunisherX : JavaPlugin(), Listener {
     lateinit var uuidManager: UUIDManager
 
     override fun onLoad() {
-        libraryLoader = LibraryLoader(this)
         try {
-            libraryLoader.loadRuntimeLibraries()
             bookManager = BookManager(plainText = { messageHandler.getPlainText(it) })
             localPlayerSkins = LocalPlayerSkins()
         } catch (exception: Exception) {
