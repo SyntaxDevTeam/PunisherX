@@ -62,6 +62,40 @@ class ContractTests(unittest.TestCase):
                 pipeline.plan()
                 rows=json.loads((root/'dist/coverage.json').read_text())['include']
                 self.assertEqual([row['version'] for row in rows],p['game_versions'])
+    def test_spigot_aliases_do_not_claim_exact_version_coverage(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            (root/'gradle').mkdir()
+            (root/'gradle/libs.versions.toml').write_text('[versions]\n')
+            (root/'dist').mkdir()
+            aliases = {'1.21':'1.21.1','1.21.2':'1.21.3','1.21.7':'1.21.8',
+                       '1.21.9':'1.21.10','26.1':'26.1.2','26.1.1':'26.1.2'}
+            refs = {version: ref for ref, version in pipeline.SPIGOT_BUILD_DATA_VERSIONS.items()}
+            targets = list(aliases) + list(dict.fromkeys(aliases.values()))
+            p={'id':'spigot','channel':'snapshot','platform':'spigot','game_versions':targets,'folia':False}
+            def revision(url):
+                version = url.rsplit('/',1)[1].removesuffix('.json')
+                return {'refs':{'BuildData':refs[aliases.get(version,version)]}}
+            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[p]), patch.object(pipeline,'check_artifact'), patch.object(pipeline,'request_json',side_effect=revision), patch.dict(os.environ,{'GITHUB_OUTPUT':str(root/'output')}):
+                pipeline.plan()
+                coverage=json.loads((root/'dist/coverage.json').read_text())
+                self.assertEqual(p['declared_game_versions'],targets)
+                self.assertEqual(p['game_versions'],list(dict.fromkeys(aliases.values())))
+                self.assertEqual({row['version']:row['actual_version'] for row in coverage['unavailable']},aliases)
+                self.assertEqual([row['version'] for row in coverage['include']],p['game_versions'])
+
+    def test_new_spigot_revision_is_not_excluded_by_old_alias_name(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            (root/'gradle').mkdir()
+            (root/'gradle/libs.versions.toml').write_text('[versions]\n')
+            (root/'dist').mkdir()
+            p={'id':'spigot','channel':'snapshot','platform':'spigot','game_versions':['1.21.7'],'folia':False}
+            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[p]), patch.object(pipeline,'check_artifact'), patch.object(pipeline,'request_json',return_value={'refs':{'BuildData':'a'*40}}), patch.dict(os.environ,{'GITHUB_OUTPUT':str(root/'output')}):
+                pipeline.plan()
+                coverage=json.loads((root/'dist/coverage.json').read_text())
+                self.assertEqual(p['game_versions'],['1.21.7'])
+                self.assertEqual(coverage['unavailable'],[])
     def test_missing_folia_coverage_blocks_snapshot(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
