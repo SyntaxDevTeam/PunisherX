@@ -23,6 +23,9 @@ def server_jar(platform, version, directory):
             subprocess.run([java_home+'/bin/java','-jar','BuildTools.jar','--rev',version,'--compile','SPIGOT'],
                 cwd=build, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=3600)
         built = build / f'spigot-{version}.jar'
+        if not built.is_file():
+            produced = ', '.join(sorted(p.name for p in build.glob('spigot-*.jar'))) or 'none'
+            raise ValueError(f'BuildTools did not produce exact Spigot {version}; produced: {produced}')
         shutil.copyfile(built, jar)
         return {'source':'Spigot BuildTools', 'version':version, 'sha256':sha256(jar)}
     if platform == 'bungeecord':
@@ -133,7 +136,13 @@ def main():
     except Exception as error:
         report['error'] = str(error)
         for logfile in directory.glob('boot-*.log'):
-            print('\n' + logfile.name + ':\n' + '\n'.join(logfile.read_text(errors='replace').splitlines()[-100:]), flush=True)
+            lines = logfile.read_text(errors='replace').splitlines()
+            # Startup failures can scroll out of the tail during world generation.
+            excerpt = set(range(min(60, len(lines)))) | set(range(max(0, len(lines)-100), len(lines)))
+            for index, line in enumerate(lines):
+                if runtime_faults(line):
+                    excerpt.update(range(max(0, index-2), min(len(lines), index+20)))
+            print('\n' + logfile.name + ':\n' + '\n'.join(lines[i] for i in sorted(excerpt)), flush=True)
         raise
     finally:
         (directory / 'report.json').write_text(json.dumps(report, indent=2)+'\n')

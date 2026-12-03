@@ -6,6 +6,16 @@ from unittest.mock import patch
 import smoke
 
 class RuntimeFixtureTests(unittest.TestCase):
+    def test_spigot_buildtools_wrong_version_cannot_be_substituted(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            def build(*args, **kwargs):
+                (Path(kwargs['cwd'])/'spigot-1.21.8.jar').write_bytes(b'wrong version')
+            with patch.object(smoke,'download'), patch.object(smoke.subprocess,'run',side_effect=build), patch.dict(smoke.os.environ,{'JAVA_HOME_21_X64':'/java21','PATH':'/bin'}):
+                with self.assertRaisesRegex(ValueError, r'exact Spigot 1\.21\.7; produced: spigot-1\.21\.8\.jar'):
+                    smoke.server_jar('spigot','1.21.7',root)
+            self.assertFalse((root/'server.jar').exists())
+
     def test_java_matches_server_generation(self):
         for platform in ('paper','spigot','folia'):
             self.assertEqual(smoke.runtime_java(platform,'1.21.1'),'21')

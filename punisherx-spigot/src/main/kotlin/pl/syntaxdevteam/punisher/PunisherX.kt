@@ -68,7 +68,9 @@ class PunisherX : JavaPlugin(), Listener {
     private lateinit var pluginInitializer: PluginInitializer
 
     lateinit var logger: Logger
-    val bookManager = BookManager(plainText = { messageHandler.getPlainText(it) })
+    // Spigot supplies runtime libraries only after the plugin instance is constructed.
+    lateinit var bookManager: BookManager
+        private set
 
     fun nameMetadata(name: String, colorKey: String) = if (::hookHandler.isInitialized) hookHandler.nameMetadata(name, colorKey) else null
 
@@ -114,6 +116,8 @@ class PunisherX : JavaPlugin(), Listener {
         libraryLoader = LibraryLoader(this)
         try {
             libraryLoader.loadRuntimeLibraries()
+            bookManager = BookManager(plainText = { messageHandler.getPlainText(it) })
+            localPlayerSkins = LocalPlayerSkins()
         } catch (exception: Exception) {
             reportError(exception)
             throw exception
@@ -121,6 +125,7 @@ class PunisherX : JavaPlugin(), Listener {
     }
 
     override fun onEnable() {
+        check(::bookManager.isInitialized && ::localPlayerSkins.isInitialized) { "Spigot runtime libraries were not initialized" }
         SyntaxCore.registerUpdateSources(
             GitHubSource("SyntaxDevTeam/PunisherX"),
             ModrinthSource("VCNRcwC2")
@@ -176,7 +181,7 @@ class PunisherX : JavaPlugin(), Listener {
         if (::databaseHandler.isInitialized) server.onlinePlayers.forEach {
             databaseHandler.updateJailClock(it.uniqueId.toString(), pause = true)
         }
-        localPlayerSkins.close()
+        if (::localPlayerSkins.isInitialized) localPlayerSkins.close()
         HandlerList.unregisterAll(this as Plugin)
         cancelPluginTasks()
         server.servicesManager.unregisterAll(this)
@@ -190,7 +195,8 @@ class PunisherX : JavaPlugin(), Listener {
     }
 
     val guiRuntime = GuiRuntime(this)
-    val localPlayerSkins = LocalPlayerSkins()
+    lateinit var localPlayerSkins: LocalPlayerSkins
+        private set
 
     private var identityDirectory: PlayerIdentityDirectory? = null
 
