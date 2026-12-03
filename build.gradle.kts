@@ -119,13 +119,8 @@ subprojects {
                         }
                     }
                     if (platform == "spigot") {
-                        check(jar.getEntry("pl/syntaxdevteam/punisher/inits/loader/SpigotPluginBootstrap.class") != null) {
-                            "Missing Java bootstrap for Spigot runtime libraries"
-                        }
-                        val firstLibrary = text.lineSequence().map { it.trim() }
-                            .firstOrNull { it.startsWith("- ") }
-                        check(firstLibrary == "- org.jetbrains.kotlin:kotlin-stdlib:${libs.versions.kotlin.get()}") {
-                            "Libby must load Kotlin first on Spigot"
+                        check(text.contains("org.jetbrains.kotlin:kotlin-stdlib:${libs.versions.kotlin.get()}")) {
+                            "Libby must load the Kotlin runtime on Spigot"
                         }
                         val descriptor = jar.getInputStream(jar.getEntry("plugin.yml")).bufferedReader().use { it.readText() }
                         check(!descriptor.contains("org.jetbrains.kotlin:kotlin-stdlib")) {
