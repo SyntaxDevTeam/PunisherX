@@ -192,7 +192,7 @@ class PunishmentChecker(private val plugin: PunisherX) : Listener {
 
             if (plugin.config.getBoolean("mute.pm")) {
                 val muteCommands = plugin.config.getStringList("mute.cmd")
-                if (muteCommands.contains(command)) {
+                if (MuteCommandMatcher.matches(event.message, muteCommands)) {
                     punishments.forEach { punishment ->
                         if (punishment.type == "MUTE" && plugin.punishmentManager.isPunishmentActive(punishment)) {
                             val endTime = punishment.end
@@ -295,4 +295,5 @@ class PunishmentChecker(private val plugin: PunisherX) : Listener {
             }
         }
     }
+
 }
