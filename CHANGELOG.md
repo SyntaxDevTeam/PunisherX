@@ -93,6 +93,9 @@ See the [Proxy Bridge changelog](docs/proxy-bridge/CHANGELOG.md) for the Velocit
 
 ### Bug fixes
 
+* **Fixed `mute.cmd` missing namespaced and multi-word commands.**
+  * Muted players could bypass the private-message block with `/plugin:msg` (for example `/foundationx:msg`) or by typing the label in upper case. Labels are now matched without the namespace and case-insensitively, and entries with several words, such as `p msg`, match the start of the command. `t` is added to the default list for new configurations.
+
 * **Proxy bridge security update.** Paper/Folia and Spigot stopped sending executable punishment messages over the legacy bridge channel. Update the backend and proxy JARs together. [Proxy Bridge upgrade notes](docs/proxy-bridge/CHANGELOG.md#120-r01-snapshot--2026-11-11)
 
 * **DiscordSRV chat restrictions.** Active temporary and permanent MUTE penalties and JAIL penalties with chat restrictions now block Minecraft messages before DiscordSRV relays them. The hook uses the existing active-punishment rules and unsubscribes on disable or reload. The hook applies to messages originating in Minecraft.

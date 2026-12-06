@@ -84,6 +84,7 @@ mute:
     - "msg"
     - "etell"
     - "tell"
+    - "t"
     - "er"
     - "r"
     - "reply"
