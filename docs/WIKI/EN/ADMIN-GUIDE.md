@@ -13,7 +13,7 @@ Before upgrading, back up `plugins/PunisherX` and the database. The first startu
 
 ## Networks and backups
 
-Configure backends to use the same database and matching connection settings in proxy bridges. `server: network` selects the shared punishment scope; local names such as `survival` separate scopes. Install the bridge on the proxy as well. Reports are shared across the database. [Velocity bridge instructions](../../../punisherx-velocity-bridge/README.md).
+Configure backends to use the same database. `server: network` selects the shared punishment scope; local names such as `survival` separate scopes. Reports are shared across the database. To enforce network bans on a Velocity or BungeeCord proxy, install [PunisherX Proxy Bridge](https://github.com/SyntaxDevTeam/PunisherX-Proxy-Bridge/blob/main/docs/WIKI/EN/HOME.md); it has its own documentation.
 
 `/prx export` and `/prx import` run in the background and report their result. Only one such operation runs at a time in an instance. Import appends records rather than replacing the database; a conflict rolls back the transaction. Keep an independent database backup before importing. `/prx migrate <from> <to>` changes database engines: configure the target connection first, then repeat the command to confirm, or use `--force`. These operations require `punisherx.cmd.prx`.
 
@@ -48,7 +48,7 @@ The [dedicated anti-cheat guide](ANTICHEAT-MARKS.md) explains server scopes, IP 
 - Run `/prx validate` before reloading. Invalid YAML aborts `/prx reload` before the working instance is dismantled.
 - Missing language keys use bundled defaults. An invalid language file at startup is preserved with a safety copy in `lang/backups/`; the plugin can use the bundled translation.
 - If a command fails, check permissions, aliases and `/prx version`.
-- For synchronization issues, check the database connection, `server` and bridge logs. For MySQL/MariaDB character write errors, check column and connection encoding.
+- For synchronization issues, check the database connection, `server` and the proxy bridge log. For MySQL/MariaDB character write errors, check column and connection encoding.
 - If book buttons stop working, reopen the menu. Dialogs require Paper 1.21.7+; use GUI or BOOK on Spigot.
 
 See [Configuration](CONFIGS.md) for settings. When requesting help on [Discord](https://discord.gg/Zk6mxv7eMh) or GitHub Issues, include the plugin version, server platform/version, Java version, relevant logs and reproduction steps.

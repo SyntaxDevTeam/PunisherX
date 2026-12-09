@@ -13,7 +13,7 @@ Przed aktualizacją zachowaj kopię katalogu `plugins/PunisherX` i bazy. Pierwsz
 
 ## Sieć i kopie danych
 
-Ustaw tę samą bazę na backendach, a w mostach proxy zgodne dane połączenia. `server: network` oznacza wspólny zakres kar; nazwy lokalne, np. `survival`, rozdzielają zakresy. Most instaluje się dodatkowo na proxy. Zgłoszenia są wspólne dla całej bazy. [Instrukcja mostu Velocity](../../../punisherx-velocity-bridge/README.md).
+Ustaw tę samą bazę na backendach. `server: network` oznacza wspólny zakres kar; nazwy lokalne, np. `survival`, rozdzielają zakresy. Zgłoszenia są wspólne dla całej bazy. Aby egzekwować bany sieciowe na proxy Velocity lub BungeeCord, zainstaluj [PunisherX Proxy Bridge](https://github.com/SyntaxDevTeam/PunisherX-Proxy-Bridge/blob/main/docs/WIKI/PL/HOME.md); ma własną dokumentację.
 
 `/prx export` i `/prx import` wykonują pracę w tle i zgłaszają wynik. W danej instancji może trwać jedna taka operacja naraz. Import dopisuje rekordy i nie zastępuje istniejącej bazy; konflikt powoduje wycofanie transakcji. Zachowaj również niezależną kopię bazy przed importem. `/prx migrate <z> <do>` zmienia silnik bazy: najpierw skonfiguruj połączenie docelowe, następnie powtórz komendę, aby potwierdzić, albo użyj `--force`. Wszystkie te operacje wymagają `punisherx.cmd.prx`.
 

@@ -68,7 +68,7 @@ The server editions currently recognize Minecraft **1.20.6**, **1.21–1.21.11**
 
 1. Download the Paper/Folia or Spigot artifact matching your server and place it in `plugins/`.
 2. Start the server to generate the configuration and language files. Back up the plugin folder and database before upgrading; see the [administrator guide](docs/WIKI/EN/ADMIN-GUIDE.md).
-3. Configure `config.yml` and your database connection. For a network, configure punishment scope and the proxy bridge's database connection as described in the administrator guide.
+3. Configure `config.yml` and your database connection. For a network, configure punishment scope as described in the administrator guide, and set up the proxy with the [PunisherX Proxy Bridge wiki](https://github.com/SyntaxDevTeam/PunisherX-Proxy-Bridge/blob/main/docs/WIKI/EN/HOME.md).
 4. Grant staff the permissions they need. Start with `punisherx.cmd.panel` for panel access; individual actions require their own permissions.
 5. Run `/prx validate`, then `/prx reload` after configuration changes. Restart the server when replacing the plugin JAR.
 
