@@ -28,6 +28,8 @@ permissionCatalog {
     namespace.set("punisherx")
     descriptors.from("src/main/resources/paper-plugin.yml", "../punisherx-spigot/src/main/resources/plugin.yml")
     sources.from("src/main/kotlin", "../punisherx-spigot/src/main/kotlin")
+    // roles.yml roles as punisherx.role.<role> (SyntaxCore RoleBundles); the templates are the default roles.yml
+    roleBundles.set(true)
 }
 description = "Advanced punishment system for Minecraft servers with commands like warn, mute, jail, ban, kick and more."
 

@@ -230,6 +230,8 @@ val runtimeLibraryVersions = mapOf(
 )
 
 tasks.processResources {
+    // Default roles.yml (catalog templates), written next to the catalog by the Paper module.
+    from(project(":punisherx-paper").tasks.named("generatePermissionCatalog", pl.syntaxdevteam.gradle.catalog.GeneratePermissionCatalog::class.java).flatMap { it.resources })
     val props = mapOf(
         "version" to version,
         "description" to project.description

@@ -303,3 +303,108 @@ permissions:
   punisherx.bypass.*:
     description: Prevents punishments from being applied to the user.
     default: false
+  punisherx.max.ban.1h:
+    description: "Caps ban at 1h and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.ban.6h:
+    description: "Caps ban at 6h and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.ban.1d:
+    description: "Caps ban at 1d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.ban.3d:
+    description: "Caps ban at 3d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.ban.7d:
+    description: "Caps ban at 7d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.ban.14d:
+    description: "Caps ban at 14d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.ban.30d:
+    description: "Caps ban at 30d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.banip.1h:
+    description: "Caps banip at 1h and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.banip.6h:
+    description: "Caps banip at 6h and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.banip.1d:
+    description: "Caps banip at 1d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.banip.3d:
+    description: "Caps banip at 3d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.banip.7d:
+    description: "Caps banip at 7d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.banip.14d:
+    description: "Caps banip at 14d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.banip.30d:
+    description: "Caps banip at 30d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.jail.1h:
+    description: "Caps jail at 1h and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.jail.6h:
+    description: "Caps jail at 6h and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.jail.1d:
+    description: "Caps jail at 1d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.jail.3d:
+    description: "Caps jail at 3d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.jail.7d:
+    description: "Caps jail at 7d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.jail.14d:
+    description: "Caps jail at 14d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.jail.30d:
+    description: "Caps jail at 30d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.mute.1h:
+    description: "Caps mute at 1h and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.mute.6h:
+    description: "Caps mute at 6h and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.mute.1d:
+    description: "Caps mute at 1d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.mute.3d:
+    description: "Caps mute at 3d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.mute.7d:
+    description: "Caps mute at 7d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.mute.14d:
+    description: "Caps mute at 14d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.mute.30d:
+    description: "Caps mute at 30d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.warn.1h:
+    description: "Caps warn at 1h and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.warn.6h:
+    description: "Caps warn at 6h and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.warn.1d:
+    description: "Caps warn at 1d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.warn.3d:
+    description: "Caps warn at 3d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.warn.7d:
+    description: "Caps warn at 7d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.warn.14d:
+    description: "Caps warn at 14d and forbids permanent ones (with several caps the longest counts)."
+    default: false
+  punisherx.max.warn.30d:
+    description: "Caps warn at 30d and forbids permanent ones (with several caps the longest counts)."
+    default: false

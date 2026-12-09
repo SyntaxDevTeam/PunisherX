@@ -12,21 +12,42 @@ Jedyne źródło uprawnień to deskryptory pluginu; nic nie jest zapisane dwa ra
 
 | Źródło | Co daje |
 |--------|---------|
-| `punisherx-paper/src/main/resources/paper-plugin.yml` i `punisherx-spigot/src/main/resources/plugin.yml` | lista uprawnień, `default`, opis angielski; oba pliki muszą deklarować to samo |
+| `punisherx-paper/src/main/resources/paper-plugin.yml` i `punisherx-spigot/src/main/resources/plugin.yml` | lista **wszystkich** uprawnień z `description` i `default` (także tych, które opisuje PermissionChecker, i każdego węzła wzorca); oba pliki muszą deklarować to samo |
 | `punisherx-paper/src/main/catalog/permission-catalog.yml` | kategoria, opis polski, stare nazwy (`replaces`), `since`, gotowe role (szablony), wzorce (`patterns`) |
 
-Wzorzec `punisherx.max.<type>.<time>` (limit czasu kar) nie może być w deskryptorze, bo kod
-składa go w locie; `patterns` rozwija go w katalogu do konkretnych węzłów (`punisherx.max.ban.7d`…).
+Wzorzec `punisherx.max.<type>.<time>` (limit czasu kar) kod składa w locie, ale jego konkretne
+węzły (`punisherx.max.ban.7d`…) też są zadeklarowane w deskryptorach – z `default: false`, bo
+`exceedsMaxTime` czyta `effectivePermissions`, a operator dostałby limit z każdego węzła `op`.
+Wzorzec w `patterns` pokrywa nazwy składane w kodzie i daje tym węzłom kategorię i opis polski;
+`values` sprawdza, że każda kombinacja jest zadeklarowana.
 
 Uprawnienia z gwiazdką (`punisherx.cmd.*`) nie trafiają do katalogu jako osobne pozycje;
 generator i LuckPerms traktują je jako wildcardy.
+
+## Role jako jedno uprawnienie (`roles.yml`)
+
+PunisherX rejestruje każdą rolę z `plugins/PunisherX/roles.yml` jako uprawnienie
+`punisherx.role.<rola>` z uprawnieniami roli jako dziećmi (SyntaxCore `RoleBundles`, jak w
+FoundationX). Ranga dostaje cały zestaw jedną komendą:
+
+```
+lp group moderator permission set punisherx.role.moderator true
+```
+
+Brak pliku przy starcie: kopiowany jest domyślny `roles.yml` z JAR-a – szablony z
+`permission-catalog.yml` (`roleBundles.set(true)` w `punisherx-paper/build.gradle.kts`; moduł
+Spigot dokłada ten sam plik). `/punisherx reload` czyta plik ponownie. Format (`include`,
+`węzeł`, `-węzeł`, `punisherx.cmd.*`, `@defaults`) jest ten sam co w generatorze ról na
+SyntaxDevTeam.pl, który przy tym katalogu daje gotowy `roles.yml` do pobrania.
 
 ## Co sprawdza build
 
 `generatePermissionCatalog` przerywa build i wypisuje wszystkie problemy naraz, gdy:
 
 - `paper-plugin.yml` i `plugin.yml` Spigota deklarują różne uprawnienia albo różne `default`;
-- uprawnienie z `paper-plugin.yml` nie ma kategorii albo polskiego opisu;
+- uprawnienie w którymś deskryptorze nie ma `description`;
+- kombinacja `values` wzorca nie jest zadeklarowana w deskryptorze;
+- uprawnienie z `paper-plugin.yml` nie ma kategorii albo polskiego opisu (własnego wpisu ani pasującego wzorca);
 - `permission-catalog.yml` opisuje uprawnienie, którego `paper-plugin.yml` nie deklaruje;
 - **kod sprawdza węzeł `"punisherx.…"`, którego `paper-plugin.yml` nie deklaruje i który nie jest
   starą nazwą z `replaces`** – serwer nie zarejestrowałby takiego uprawnienia (brak `default`,
