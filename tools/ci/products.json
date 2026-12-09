@@ -23,29 +23,5 @@
     "archive_base": "PunisherX-Spigot",
     "artifact_base": "PunisherX-Spigot",
     "version_source": "punisherx-spigot/src/main/kotlin/pl/syntaxdevteam/punisher/compatibility/VersionChecker.kt"
-  },
-  {
-    "id": "punisherx-velocity-bridge",
-    "project": "punisherx-proxy-bridge",
-    "plugin": "PunisherXBridge",
-    "platform": "velocity",
-    "family": "proxy",
-    "gradle_project": ":punisherx-velocity-bridge",
-    "jar_dir": "punisherx-velocity-bridge/build/libs",
-    "archive_base": "PunisherX-Velocity-Bridge",
-    "artifact_base": "PunisherXBridge-Velocity",
-    "version_source": ""
-  },
-  {
-    "id": "punisherx-bungee-bridge",
-    "project": "punisherx-proxy-bridge",
-    "plugin": "PunisherXBridge",
-    "platform": "bungeecord",
-    "family": "proxy",
-    "gradle_project": ":punisherx-bungee-bridge",
-    "jar_dir": "punisherx-bungee-bridge/build/libs",
-    "archive_base": "PunisherX-BungeeCord-Bridge",
-    "artifact_base": "PunisherXBridge-BungeeCord",
-    "version_source": ""
   }
 ]

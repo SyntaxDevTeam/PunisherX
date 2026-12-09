@@ -17,17 +17,12 @@ rootProject.name = "PunisherX"
 private val availableModules = linkedMapOf(
     "paper" to "punisherx-paper",
     "spigot" to "punisherx-spigot",
-    "velocity-bridge" to "punisherx-velocity-bridge",
-    "bungee-bridge" to "punisherx-bungee-bridge",
 )
 
 private fun normalizeModuleAlias(raw: String): String? {
     return when (raw.trim().lowercase().replace('_', '-')) {
         "paper", "punisherx-paper" -> "paper"
         "spigot", "punisherx-spigot" -> "spigot"
-        "velocity-bridge", "velocity", "punisherx-velocity-bridge" -> "velocity-bridge"
-        "bungee-bridge", "bungee", "bungeecord-bridge", "punisherx-bungee-bridge",
-        "punisherx-bungeecord-bridge" -> "bungee-bridge"
         else -> null
     }
 }

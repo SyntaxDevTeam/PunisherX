@@ -61,10 +61,8 @@ Choose the artifact for the platform where it will run:
 | --- | --- | --- |
 | Paper, Folia, Canvas and compatible forks | `PunisherX-Paper-<version>.jar` | 21+; also meet your server's requirement. |
 | Spigot | `PunisherX-Spigot-<version>.jar` | 21+; also meet your server's requirement. |
-| Velocity 4 | `PunisherX-Velocity-Bridge-<version>.jar` | 25+ |
-| BungeeCord | `PunisherX-BungeeCord-Bridge-<version>.jar` | 21+ |
 
-The server editions currently recognize Minecraft **1.20.6**, **1.21–1.21.11**, **26.1–26.3**. Native dialogs require Paper 1.21.7+. The Paper artifact also runs on Folia and Canvas. Startup, `/prx reload` and shutdown were verified on Canvas 26.2 build 994. For a proxy network, install the bridge on the proxy and PunisherX on the backend servers.
+The server editions currently recognize Minecraft **1.20.6**, **1.21–1.21.11**, **26.1–26.3**. Native dialogs require Paper 1.21.7+. The Paper artifact also runs on Folia and Canvas. Startup, `/prx reload` and shutdown were verified on Canvas 26.2 build 994. For a proxy network, install PunisherX on the backend servers and **[PunisherX Proxy Bridge](https://github.com/SyntaxDevTeam/PunisherX-Proxy-Bridge)** (Velocity 4 or BungeeCord, released separately) on the proxy.
 
 ## 🚀 Quick start
 
