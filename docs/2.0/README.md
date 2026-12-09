@@ -58,7 +58,8 @@ main  ──●── (1.x: poprawki bezpieczeństwa i krytyczne błędy)
   listę zadań z checkboxami, podjęte decyzje i sposób weryfikacji.
 - Każdy commit na gałęzi etapu pozostawia projekt w stanie, który się buduje (`./gradlew buildAll`)
   i przechodzi testy (`python3 -m unittest discover -s tools/ci -p "test_*.py"`).
-- Buildy DEV z gałęzi 2.0 muszą być jednoznacznie odróżnialne od 1.x (wersja `2.0.0-DEV`, zadanie P0.1b).
+- Buildy DEV z gałęzi 2.0 muszą być jednoznacznie odróżnialne od 1.x (root `build.gradle.kts` deklaruje `2.0.0-DEV` od P0.1b; kanał Build Explorer: `dev`).
+  Na `main` (1.x) pozostaje wersja 1.x — zmiany wersji nie są przenoszone między liniami.
 
 ## Przenoszenie poprawek z 1.x do 2.0
 
