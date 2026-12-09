@@ -8,7 +8,7 @@ wskazuje stan w edycji Paper, Spigot i w PunisherX-Proxy-Bridge, istniejące tes
 |---|---|---|---|
 | 1 | Komendy, aliasy, uprawnienia, flagi | P0.2a | **ten dokument — gotowe** (§1–§7) |
 | 2 | Kary, szablony `/punish`, eskalacja, undo, mark, antycheat, notatki, raporty | P0.2b | **ten dokument — gotowe** (§8–§18) |
-| 3 | GUI, książki, dialogi Paper, integracje, konfiguracje, języki, backup, reload, metryki, API | P0.2c | planowane |
+| 3 | GUI, książki, dialogi Paper, integracje, konfiguracje, języki, backup, reload, metryki, API | P0.2c | **ten dokument — gotowe** (§19–§31) |
 | 4 | Tożsamość, ograniczenia IP, Jail | P0.2d | planowane |
 
 ## 0. Punkt odniesienia, źródła i legenda
@@ -420,3 +420,223 @@ Do zapisania w `DECISIONS.md` (P0.4) jako decyzje zatwierdzone przez agenta:
 17. Polityka fail-open/fail-closed dla logowania, czatu i komend jawna i konfigurowalna (rozstrzygnięcie w P0.4).
 18. Notatki i zgłoszenia: reguły walidacji i limity z 1.x zachowane; zakres sieć/serwer jako jawna decyzja w III.4,
     atomowe limity zgłoszeń, audyt usunięć.
+
+---
+
+# Część 3 — GUI, książki, dialogi Paper, integracje, konfiguracje, języki, backup, reload, metryki, API (P0.2c)
+
+Punkt odniesienia i legenda jak w §0. Dodatkowe źródła tej części: pakiety `gui/**`, `books/**`, `compatibility/**`,
+`hooks/**`, `placeholders/**`, `stats/**`, `api/**`, `common/ConfigManager.kt`, `config/ConfigurationPreflight.kt`,
+`databases/DatabaseBackup.kt`, `commands/{PanelCommand,DatabaseBackupCommands,PunisherXCommands}.kt`,
+`loader/PluginInitializer.kt`, `listeners/ReloadListener.kt`, `PunisherX.kt` obu edycji, zestaw źródeł
+`punisherx-paper/src/paperModern` (dialogi, nowoczesne logowanie), zasoby `config.yml`, `DBAPI_config.yml`,
+`lang/messages_*.yml`, deskryptory (`dependencies`/`softdepend`), wiki `API.md`, `PLACEHOLDERS.md`, `CONFIGS.md`,
+`REPORTS.md`. SyntaxCore (`StatsCollector`, sprawdzanie aktualizacji) oceniono tylko na podstawie nazw klas i stałych
+w JAR-ze `syntaxcore-1.5.1-R0.1-SNAPSHOT` — zachowanie biblioteki do potwierdzenia przy integracji (IV.5).
+
+Pliki pakietu `gui/**` mają w obu edycjach ten sam zestaw (25 par różni się zawartością — klasyfikacja w P0.2e);
+funkcjonalnie Spigot nie ma dialogów (`paperModern`) i używa GUI/czatu tam, gdzie Paper otwiera dialog.
+Ustalenia tej części pochodzą z analizy kodu; tam, gdzie zachowanie zależy od biblioteki zewnętrznej lub nie
+zostało potwierdzone uruchomieniem, zaznaczono to w kolumnie „Dowód”.
+
+Kolumna „Proxy 2.0” wynika z tabeli §4.3 strategii: panel ekwipunku, książki, lokalizacje i dialogi — **nie**;
+webhook i powiadomienia ogólne — **tak**; DiscordSRV, PlaceholderAPI, EssentialsX — **nie** bez dedykowanej integracji.
+
+## 19. Warstwa prezentacji w 1.x — przegląd
+
+| Mechanizm | Gdzie | Wybór w 1.x | Uwagi |
+|---|---|---|---|
+| GUI ekwipunku (TriumphGui) | Paper, Spigot | `/panel`; zgłoszenia wg `reports.player-interface`/`admin-interface` | Jeden kod w obu edycjach (różnice techniczne). Generacja `GuiRuntime` zamyka otwarte okna po zmianie polityki prywatności i przy reloadzie. |
+| Dialogi Paper (`io.papermc.paper.dialog`) | Paper/Folia ≥ 1.21.7 | flaga `DIALOGS` w `VersionCompatibility` + klucze `dialogs.*`, `reports.*` | Ładowane refleksyjnie z `paperModern` (`PaperModernFeatures.load`), aby starszy Paper nie ładował klas Dialog API. Błąd otwarcia dialogu → log i powrót do GUI. |
+| Książki (`BookManager`) | Paper, Spigot | tylko zgłoszenia przy `BOOK` | Przyciski jako jednorazowe tokeny `/report __prx:book <uuid>` ważne 5 min, kasowane przy otwarciu nowej książki i wyjściu gracza. |
+| Czat (komponenty) | Paper, Spigot, konsola | domyślnie dla komend list (`/check`, `/history`, `/banlist`), zawsze dla konsoli | Wejście tekstowe GUI (`GuiSearchService`) przez przechwycenie kolejnej wiadomości czatu (`cancel`/`anuluj`). |
+| Pasek akcji (`PunishmentActionBarNotifier`) | Paper, Spigot | `notifications.punishment_bar.*` | Odliczanie aktywnego MUTE/JAIL co `period_ticks`. |
+
+Decyzja (prezentacja): **poprawić** — każdy widok (GUI, dialog, książka, czat, Discord) wywołuje przypadek użycia
+core i wyświetla jego wynik; żaden widok nie wykonuje komend tekstowych jako API ani nie zawiera reguł kar.
+Wybór widoku: jeden klucz na funkcję (`AUTO|GUI|DIALOG|BOOK|CHAT`) z jawnym, logowanym fallbackiem, gdy platforma
+nie ma danej możliwości (katalog możliwości platformy — I.2). Stare klucze `use-dialogs`/`admin-use-dialogs`/
+`dialogs.use-*` przechodzą przez migrację konfiguracji (VII.1).
+
+## 20. GUI ekwipunku (`/panel`)
+
+Wejście: `/panel` (`punisherx.cmd.panel` przez `hasWithManage` — C-24 w §2). Ekrany niżej nie sprawdzają tego
+węzła ponownie; każdy przycisk sprawdza (lub nie) własne uprawnienie w chwili kliknięcia.
+
+| ID | Ekran / akcja | Zachowanie 1.x | Uprawnienie przy akcji | Paper | Spigot | Testy | Różnice / uwagi | Decyzja 2.0 | Proxy 2.0 |
+|---|---|---|---|---|---|---|---|---|---|
+| G-01 | Menu główne (`PunisherMain`) | Informacje o serwerze (nazwa z pliku języka, kary dzisiaj, czas działania, TPS przez refleksję), wejścia do list, kar i konfiguracji. Dane ładowane asynchronicznie. | — | tak | tak | brak | „Łącznie graczy” = liczba odszyfrowanych rekordów pamięci IP (pełny odczyt pliku/bazy przy każdym otwarciu). | zachować (dane z usług core/diagnostyki) | nie |
+| G-02 | Lista graczy online / offline / personelu (`PlayerListGUI`, `OfflinePlayerListGUI`, `AdminListGUI`) | Głowy graczy, IP i geolokalizacja w opisie wg `IpVisibility`; personel = gracze z dowolnym węzłem `punisherx*`; wyszukiwanie. | widoczność IP: `punisherx.view_ip` + `privacy.ip.*` | tak | tak | `IpVisibilityTest` (7) | `AdminListGUI` ma teksty nawigacji na sztywno po polsku. Szczegóły IP/geo — P0.2d. | zachować; poprawić teksty (U-33) | nie |
+| G-03 | Akcje gracza (`PlayerActionGUI`) | Kara (kreator), szybka kara (szablony), cofnij, historia, notatki, aktywne kary, teleport, usuń dane, powrót. | wg przycisku (G-04…G-10) | tak | tak | `GuiArchitectureTest` | Przycisk „cofnij” otwiera listę aktywnych kar **bez** sprawdzenia `punisherx.cmd.check`, którego wymaga przycisk „aktywne kary” prowadzący do tego samego widoku (U-33). | zachować; poprawić U-33 | nie |
+| G-04 | Kreator kary (`PunishTypeGUI` → `PunishTimeGUI` → `PunishReasonGUI`) | Typ (BAN/JAIL/MUTE/WARN, KICK od razu), czas i powód z presetów `gui.punish.times`/`reasons`; zapis przez `GuiPunishmentService`. | węzeł typu kary (`hasWithLegacy`), ochrona celu pomijana przy `gui.punish.use_force: true` (domyślnie w pliku) | tak | tak | `GuiWarnMessageTest`, `GuiPunishmentUndoTest` | Osobna implementacja nakładania kar — U-21 (§17). | poprawić (wywołanie core; U-21) | nie |
+| G-05 | Szybka kara (`QuickPunishGUI`) | Lista szablonów z podglądem następnego poziomu drabiny; kliknięcie wykonuje `performCommand("punish <uuid> <szablon>")`. | `punisherx.cmd.punish` | tak | tak | brak | Podgląd poziomu liczony osobnym zapytaniem; wykonanie przez komendę tekstową (cudzysłowy ucieczką). | poprawić (wywołanie core z tym samym podglądem) | nie |
+| G-06 | Zarządzanie presetami (`PunishPresetManageGUI`) | Dodaj/edytuj/usuń czasy i powody; wejście tekstowe przez dialog (Paper ≥ 1.21.7) lub czat; zapis do `config.yml` przez BoostedYAML. | `punisherx.manage` (`hasWithManage`) | tak (dialog) | tak (czat) | brak | Komunikaty na sztywno po angielsku. Zapis całego `config.yml` drugą biblioteką — utracone aktualizacje (U-31). | poprawić (presety jako dane konfiguracji z jednym zapisem; U-31) | nie |
+| G-07 | Kary gracza (`PlayerPunishmentsGUI`) | Aktywne (z przejściem do szczegółów) lub historia (z informacją o cofnięciu: kto, kiedy); stronicowanie po 45. | historia: `punisherx.cmd.history` | tak | tak | brak | Teksty po angielsku na sztywno; powód wstawiany do MiniMessage bez ucieczki (U-33). | zachować; poprawić U-33 | nie |
+| G-08 | Przeglądarka kar (`PunishedListGUI` → `PunishmentBrowserGUI` → `PunishmentDetailsGUI` → `ConfirmUndoGUI`) | Aktywne kary z filtrem typu i wyszukiwaniem po nicku (czat), szczegóły, cofnięcie z potwierdzeniem (jednokrotne kliknięcie). | lista: `punisherx.see` lub `punisherx.cmd.banlist`; cofnięcie: węzeł `un*` typu | tak | tak | `GuiPunishmentUndoTest` | Cofnięcie przez `GuiPunishmentService.revoke` (U-13). `BanListGUI`, `JailListGUI` to nieużywane nakładki. | zachować; poprawić U-13; usunąć martwe klasy | nie |
+| G-09 | Teleport do gracza | Do gracza online albo do ostatniej zapisanej lokalizacji wylogowania (`logout-locations/<uuid>.json`), bezpieczny teleport. | `punisherx.manage` | tak | tak | `PlayerStatsServiceTest` | Statystyki gry czytane z `world/stats/<uuid>.json` — ścieżka na sztywno (świat musi nazywać się `world`). | zachować (bukkit); poprawić ścieżkę świata | nie |
+| G-10 | Usuń dane gracza (`ConfirmDeleteGUI`) | Wyrzuca gracza, w jednej transakcji kasuje (w bieżącym zakresie serwera) aktywne kary, historię, cofnięcia, marki i powiązania szablonów, potem wpisy pamięci IP. | `punisherx.cmd.clear_all` | tak | tak | brak | Bez audytu i kopii; pomija notatki, zgłoszenia, `bridge_events` (U-23); uprawnienie `/clearall` otwiera trwałe usuwanie całej historii (U-32). | poprawić (operacja core z audytem i osobnym uprawnieniem; U-32) | nie |
+| G-11 | Konfiguracja (`ConfigGUI`, `ConfigGuiSettings`) | Ustawienie `unjail`/`jail` w miejscu gracza; przełączniki `privacy.ip.enabled`, `privacy.ip.restrict_operators`, `jail.restrictions.mute`, `jail.restrictions.commands`, `jail.online_time_only` (blokowany przy aktywnych karach Jail); lista `privacy.ip.hidden_players`. Zapis `saveConfig()` (Bukkit). | prywatność: `punisherx.manage`; Jail: `punisherx.manage.set_jail`; unjail: `punisherx.manage.set_spawn` (`hasWithLegacy`) | tak | tak | `ConfigGuiSettingsTest` (6, P), `PrivacyConfigMigrationTest` | Zmiana prywatności resetuje otwarte GUI (dobry wzorzec). Zapis drugą biblioteką niż presety (U-31). | zachować; poprawić U-31 | nie |
+| G-12 | Notatki z GUI | Zamyka GUI i wykonuje `performCommand("note list <uuid>")`. | `punisherx.see.notes` lub `punisherx.manage.notes` | tak | tak | brak | GUI jako klient komendy tekstowej. | poprawić (widok notatek z usługi core) | nie |
+| G-13 | Zgłoszenia w GUI (`ReportSelectorGUI`, `ReportPlayerGUI`, `ReportOfflineGUI`, `ReportReasonGUI`, `ReportInboxGUI`) | Wybór gracza (online / offline z ostatniej godziny), powodu, skrzynka zgłoszeń personelu. Reguły w `ReportService` (Z-01…Z-04). | zgłoszenie: `punisherx.cmd.report`; skrzynka: `punisherx.see.reports`/`punisherx.manage.reports` | tak | tak | `ReportMessagesTest` (2) | — | zachować | nie |
+| G-14 | Wejście tekstowe (`GuiSearchService`, `GuiTextInputService`) | Paper ≥ 1.21.7: pole dialogu; inaczej przechwycenie następnej wiadomości czatu (anulowanie słowem `cancel`/`anuluj`, czyszczenie przy wyjściu). | — | tak (dialog/czat) | tak (czat) | brak | Przechwycenie czatu działa niezależnie od wyciszenia (MUTE) — wiadomość nie trafia na czat, więc bez skutków ubocznych. | zachować (adapter wejścia per platforma) | nie |
+| G-15 | Materiały zależne od wersji (`GuiMaterialResolver`) | Wybór pierwszego istniejącego materiału (`IRON_CHAIN`/`CHAIN`/`IRON_BARS`). | — | tak | tak | `GuiMaterialResolverTest` (3) | — | zachować | nie |
+
+## 21. Dialogi Paper (`paperModern`, Paper/Folia ≥ 1.21.7)
+
+| ID | Dialog | Wywołanie i klucz | Zachowanie | Fallback (starszy Paper, Spigot, konsola) | Testy | Decyzja 2.0 | Proxy 2.0 |
+|---|---|---|---|---|---|---|---|
+| DL-01 | Lista kar (`PunishmentListDialogService`) | `/check`, `/history`, `/banlist` od gracza; `dialogs.use-list-views` (domyślnie `true`), `dialogs.list-page-size` (1–20) | Strony z wpisami kar i nawigacją. | lista na czacie | brak bezpośrednich | zachować | nie |
+| DL-02 | Zmiana powodu (`ChangeReasonDialogService`) | `/change-reason` z ≤ 1 argumentem; `dialogs.use-change-reason` | Formularz ID + nowy powód, zapis tą samą metodą co komenda (U-12 dotyczy także dialogu). | komenda z argumentami | brak | zachować; poprawić U-12 (wspólny przypadek użycia) | nie |
+| DL-03 | Zgłoszenie (`ReportDialogService`) | `/report` bez pełnych argumentów; `reports.player-interface` (`AUTO` → `reports.use-dialogs`) | Wybór celu i powodu w formularzu. | GUI (G-13) lub książka przy `BOOK` | `ReportMessagesTest` | zachować | nie |
+| DL-04 | Skrzynka i szczegóły zgłoszeń (`ReportManagementDialogService`) | `/reports`; `reports.admin-interface` (`AUTO` → `reports.admin-use-dialogs`) | Lista otwartych/zamkniętych, szczegóły, rozpatrzenie. | GUI lub książka | brak | zachować | nie |
+| DL-05 | Pole tekstowe (`PaperDialogTextInputService`) | presety GUI (G-06) | Dialog z polem tekstowym, limit długości. | czat (G-14) | brak | zachować | nie |
+
+Decyzja (dialogi): **przenieść** do `punisherx-paper` jako implementacje widoków tych samych przypadków użycia co
+GUI/komendy (IV.4), wybierane przez katalog możliwości platformy; refleksyjne ładowanie `paperModern` zostaje
+wzorcem izolacji nowszego API. Dialogi nie dostają własnej logiki zapisu.
+
+## 22. Książki
+
+| ID | Funkcja | Zachowanie 1.x | Paper | Spigot | Testy | Decyzja 2.0 | Proxy 2.0 |
+|---|---|---|---|---|---|---|---|
+| B-01 | Transport (`BookManager`) | Sesja na gracza: tokeny akcji (UUID) w `clickEvent` `/report __prx:book <token>`, ważność 5 min, pojedyncze użycie, przechwycenie komendy z najwyższym priorytetem. | tak | tak | `BookManagerTest` (3, P) | zachować jako wzorzec (bukkit) | nie |
+| B-02 | Zgłoszenie książką (`ReportBookService`) | Wybór celu (online + offline z ostatniej godziny, 4 na stronę), powodu (`reports.reasons`, a gdy pusta — `gui.punish.reasons`), potwierdzenie; zapis przez `ReportService`. | tak | tak | pośrednio `ReportMessagesTest` | zachować | nie |
+| B-03 | Skrzynka zgłoszeń książką | `/reports book`; podgląd i rozpatrzenie przy `admin-interface: BOOK`. | tak | tak | brak | zachować | nie |
+
+## 23. Integracje
+
+| ID | Integracja | Zachowanie 1.x | Paper | Spigot | Testy | Różnice / uwagi | Decyzja 2.0 | Proxy 2.0 |
+|---|---|---|---|---|---|---|---|---|
+| I-01 | Webhook Discord (`DiscordWebhook`, `webhook.discord.*`) | Embed (tytuł, opis, pola, kolory per typ, obrazy z URL/nicku/base64) wysyłany przy zapisie **aktywnej** kary (`addPunishment`, ścieżka `--mark`); HTTP asynchronicznie (`CompletableFuture.runAsync`), synchronicznie przy `debug: diag`; awatar sprawdzany zapytaniami do mc-heads/minotar. | tak | tak | brak | Ignoruje `--silent`; brak powiadomień o KICK (zapis tylko w historii) mimo koloru `kick`, o cofnięciach i zmianach; brak filtrowania treści; błędy tylko w logu debug (U-29). Wysyłka z wnętrza zapisu (U-16). | poprawić (subskrybent zdarzeń po zatwierdzeniu; wspólna polityka `silent`/treści z DiscordSRV; U-29) | tak |
+| I-02 | DiscordSRV — powiadomienia (`DiscordSrvNotifications`, `integration.discordsrv.notifications.*`) | Tekst do kanału DiscordSRV dla `warn/mute/kick/ban/banip/jail/un*`; respektuje `--silent`; redaguje IPv4/IPv6, znaki sterujące, `@`, znaczniki Markdown; limit 1900 znaków; operator i powód opcjonalnie. | tak | tak | `DiscordSrvNotificationPolicyTest` (3, P+S) | Wywoływane z komend (`PunishmentCommandUtils`, `/unmute`, `/unwarn`), nie z GUI (U-21). | zachować politykę jako wspólną dla wszystkich kanałów powiadomień | nie (bez integracji proxy) |
+| I-03 | DiscordSRV — blokada czatu wyciszonych (`DiscordSrvChatHook`) | Anuluje `GameChatMessagePreProcessEvent` dla graczy z MUTE/JAIL (`block-muted-chat`). | tak | tak | `DiscordSrvChatHookTest` (4, P+S) | Fail-open przy błędzie bazy (U-14). | zachować; odczyt z cache stanu (II.5) | nie |
+| I-04 | DscBridgeAPI — panel moderacji na Discordzie (`DiscordBridge`, `DBAPI_config.yml`) | Komenda slash (domyślnie `/punish <nick>`) dla ról `role_ids` na kanale `channel_id` wysyła embed z danymi gracza (zdrowie, pozycja, ping, czas gry) i przyciskami; przycisk wykonuje jako **konsola** komendę z szablonu (`ban {nick} 1h …`). Kontekst panelu ważny 6 h. | tak | tak | brak | Nick bez walidacji w komendzie konsoli, przyciski bez kontroli roli klikającego w kodzie PunisherX, kontekst wielokrotnego użytku, wykonawca w historii = konsola (U-30). Migracja konfiguracji oznaczona w kodzie jako eksperymentalna. | poprawić (wywołanie core z wykonawcą = konto Discord, walidacja celu, kontrola roli przy każdej interakcji); domyślnie wyłączone do czasu spełnienia (U-30) | nie |
+| I-05 | PlaceholderAPI (`PlaceholderHandler`, prefiks `prx`) | `mute/warn/jail_remaining_time`, `total_active_punishments`, `total_punishments`, `active_punishments_list(_<nick>)`, `punishment_history_list(_<nick>)`; format wg `placeholders.message_format`, limit `placeholders.punishment_list_limit`. | tak | tak | brak | Zapytania SQL synchronicznie przy każdym żądaniu; `*_remaining_time` puste dla kar bezterminowych; listy kar dowolnego gracza przez sufiks (U-35). | zachować identyfikatory; poprawić U-35 (odczyt z cache) | nie |
+| I-06 | MiniPlaceholders | Tylko wykrycie pluginu (`checkMiniPlaceholderAPI`, nigdzie niewywoływane); brak placeholderów. | martwe | martwe | — | U-34 | wycofać (albo zaimplementować w IV.6 jako realna integracja) | nie |
+| I-07 | LuckPerms | Prefiks/sufiks/kolor nazwy (`name-formatting.*`) tylko dla użytkowników już załadowanych w LP (bez zapytań na wątku serwera); grupa główna. | tak | tak | `MessageHandlerIntegrationTest` (pośrednio) | — | zachować (adapter) | warunkowo (LP na proxy — V.2) |
+| I-08 | Vault / VaultUnlocked | Kod wykrywania zakomentowany; pola `chat`/`permission` zawsze `null`. | martwe | martwe | — | U-34. Zadeklarowane w `dependencies`/`softdepend`. | wycofać | nie |
+| I-09 | LPC | Tylko wpis w deskryptorach. | martwe | martwe | — | U-34 | wycofać | nie |
+| I-10 | EssentialsX Spawn | Źródło `essx` miejsca zwolnienia z Jail (`unjail.spawn_type_select.set`). | tak | tak | brak | Paper zgłasza brak EssentialsX jako błąd (log + FastStats) zawsze; Spigot tylko, gdy `essx` jest wybrane (U-34). | zachować (bukkit, Jail — P0.2d); zgłaszać tylko wymaganą, brakującą integrację | nie |
+| I-11 | Akcje komend innych pluginów (`actions.*`) | Opisane w §12 (E-01…E-05). | tak | tak | K | U-18, U-28 | jak §12 | warunkowo |
+| I-12 | Powiadomienia proxy (`ProxyBridgeMessenger`, `OnlinePunishmentWatcher`) | Kanał `punisherx:bridge` i obserwacja kar online. | tak | tak | — | Opis i ograniczenia — P0.2g (`BRIDGE-ANALYSIS.md`). | wg VI.1–VI.4 | — |
+
+Decyzja (integracje): **poprawić** — każda integracja to opcjonalny adapter z jednym punktem rejestracji i testem
+„plugin nieobecny”; brak opcjonalnego pluginu = log na poziomie debug, nie błąd telemetrii. Powiadomienia
+(webhook, DiscordSRV, proxy, przyszłe) są subskrybentami zdarzeń wysyłanych **po** zatwierdzeniu decyzji, ze wspólną
+polityką `silent`, redakcji danych i zakresu (III.6, IV.6). Martwe integracje (I-06, I-08, I-09) są usuwane
+z deskryptorów i kodu, chyba że IV.6 dostarczy realną funkcję.
+
+## 24. Konfiguracja
+
+| ID | Element | Zachowanie 1.x | Paper | Spigot | Testy | Różnice / uwagi | Decyzja 2.0 | Proxy 2.0 |
+|---|---|---|---|---|---|---|---|---|
+| KF-01 | `config.yml` (wersja 172) | Sekcje: `server`, `language`, `database`, `playerCache`, `kick`, `actions`, `mute`, `aliases`, `jail`, `unjail`, `notifications`, `reports`, `dialogs`, `name-formatting`, `gui`, `privacy`, `geoDatabase`, `integration`, `webhook`, `placeholders`, `update`, `debug`, `stats`, `identity`. | tak | tak (bez `dialogs`, `aliases` ignorowane — §5) | `PrivacyConfigMigrationTest`, `IdentityConfigurationPreflightTest` (7) | Porównanie kluczy i semantyki Paper/Spigot — P0.2f. | poprawić (jeden schemat wspólny + rozszerzenia platformowe; walidacja schematu) | osobna konfiguracja proxy |
+| KF-02 | Migracja `config.yml` (`ConfigManager`, BoostedYAML) | Wersja z klucza `config-version` lub komentarza; przy wersji < 172 kopia `config.yml.<wersja>.bak`, automatyczna aktualizacja z szablonu i łańcuch migracji (1.0.4 … 1.6.8) przy starcie **i reloadzie**; plik bez wersji traktowany jak 1.4.1. | tak | tak | brak testu łańcucha | Szablony `config_V104.yml`, `config_V141.yml` w zasobach. | zachować model (kopia + migracja wersjonowana) dla konfiguracji; migracja 1.x→2.0 jako jawne narzędzie (VII.1) | — |
+| KF-03 | Walidacja przed startem/reloadem (`ConfigurationPreflight`) | Odczyt tylko do odczytu wszystkich YAML (start bez plików języka); błąd → start przerwany bez migracji, reload przerwany przed zmianami; `/prx validate` (R-03). | tak | tak | `IdentityConfigurationPreflightTest` (7) | Dobry wzorzec. | zachować | tak |
+| KF-04 | Zapisy konfiguracji z gry | `/setjail`, `/setunjail`, `ConfigGUI` → Bukkit `saveConfig()`; presety GUI → BoostedYAML `cfg.config.save()`; szablony → osobny plik. | tak | tak | `ConfigGuiSettingsTest` | Dwie kopie `config.yml` w pamięci zapisywane całymi plikami (U-31). Dane zmieniane w grze (lokalizacje, presety, ukryci gracze) mieszkają w pliku konfiguracyjnym administratora. | poprawić (dane stanu poza `config.yml`, jeden atomowy zapis; U-31) | — |
+| KF-05 | `punish-templates.yml` | Opisane w §11 (T-01…T-06). | tak | tak | K | — | jak §11 | tak |
+| KF-06 | `DBAPI_config.yml` | Konfiguracja panelu DscBridgeAPI (I-04), kopiowana przy pierwszym użyciu. | tak | tak | brak | — | jak I-04 | nie |
+| KF-07 | Biblioteki uruchomieniowe (`paper-libraries.yml`, `spigot-libraries.yml`) | Lista bibliotek ładowanych przez `SyntaxLoader`, wersje wstrzykiwane z katalogu wersji Gradle. | tak | tak | — | Szczegóły ładowania bibliotek — I.6. | przenieść (adaptery platform) | osobny mechanizm proxy |
+
+## 25. Języki i komunikaty
+
+| ID | Element | Zachowanie 1.x | Paper | Spigot | Testy | Różnice / uwagi | Decyzja 2.0 | Proxy 2.0 |
+|---|---|---|---|---|---|---|---|---|
+| L-01 | Pliki `lang/messages_<kod>.yml` | 12 języków: AR, DE, EN, ES, FR, IT, KO, NL, PL, PT, RU, UA; wybór `language`; obsługa przez MessageHandler (SyntaxCore). EN: 380 kluczy-liści. | tak | tak | `LanguageResourceIntegrityTest` (2, P+S), `MessageHandlerIntegrationTest` (4) | Kompletność wobec EN: DE/ES/FR/IT/PT/UA brakuje 28 (Spigot 29), RU 31 (32), NL 33 (34), AR 1 (2), PL 1 (2), KO 0 (1); KO i PL mają klucze nadmiarowe (U-40). Komentarz w `config.yml` wymienia `UK`, plik to `messages_ua.yml`; KO niewymieniony. | poprawić (EN źródłem kluczy, test kompletności raportujący braki, jeden zestaw dla wszystkich platform) | tak (osobne klucze tylko dla funkcji proxy) |
+| L-02 | Stare placeholdery `{x}` w plikach języka | Ostrzeżenie co 10 s do czasu naprawy, zgłoszenie do FastStats; `/langfix` (C-27) konwertuje. | tak | tak | brak | — | przenieść do narzędzia migracji (decyzja 7 w §7) | — |
+| L-03 | Teksty poza plikami języka | GUI: ok. 38 napisów po angielsku i nawigacja `AdminListGUI` po polsku na sztywno; komunikaty presetów po angielsku; `getServerName()` czyta nazwę serwera z pliku języka. | tak | tak | brak | U-33 | poprawić (wszystkie teksty jako klucze komunikatów — I.2) | — |
+| L-04 | Formatowanie nazw (`name-formatting`, LuckPerms) | Placeholdery `<operator_display>`, `<player_display>`, prefiksy/sufiksy, kolor z metadanej LP. | tak | tak | `MessageHandlerIntegrationTest` | — | zachować | warunkowo |
+
+## 26. Backup i przenoszenie bazy
+
+| ID | Funkcja | Zachowanie 1.x | Paper | Spigot | Testy | Różnice / uwagi | Decyzja 2.0 | Proxy 2.0 |
+|---|---|---|---|---|---|---|---|---|
+| BK-01 | `/prx export` | Zrzut 16 tabel (kary, historia, cofnięcia, marki, szablony, pamięć IP, zgłoszenia, notatki, `bridge_events`, tożsamości, migracje tożsamości) jako `INSERT` do **stałego** pliku `dump/backup.sql` (zapis przez plik tymczasowy). | tak | tak | `DatabaseBackupCommandContract` (10), `SyntaxDbBackupContractTest` (7), `IdentityBackupTest` | Każdy eksport nadpisuje poprzedni; plik zawiera dane osobowe (pamięć IP, notatki) bez informacji o tym (U-38). | poprawić (pliki z datą, bez nadpisywania; opis zawartości; storage — I.5/VII.1) | tak |
+| BK-02 | `/prx import` | Parser tylko `INSERT` (bez wykonywania dowolnego SQL), walidacja tabel/kolumn, jedna transakcja, zgodność domeny tożsamości; dopisuje rekordy. | tak | tak | jw. | Cache kar nie jest odświeżany po imporcie (do potwierdzenia w P0.3a). | zachować model bezpieczeństwa parsera; tryb importu jawny (pusta baza / scalanie) | tak |
+| BK-03 | `/prx migrate <z> <do>` | Opisane w R-07 (§3). | tak | tak | `SyntaxDbMigrationTest` | — | jak R-07 | tak |
+
+## 27. Reload
+
+| ID | Funkcja | Zachowanie 1.x | Paper | Spigot | Testy | Różnice / uwagi | Decyzja 2.0 | Proxy 2.0 |
+|---|---|---|---|---|---|---|---|---|
+| RL-01 | `/prx reload` | Walidacja (KF-03) → wyrejestrowanie nasłuchiwaczy i zadań, zamknięcie GUI, zamknięcie bazy, ponowne `PluginInitializer.onEnable()` (konfiguracja z migracją, baza, usługi, zdarzenia, API, PlaceholderAPI, DiscordSRV). Błąd inicjalizacji po udanej walidacji (np. baza) **wyłącza plugin**. | tak | tak | `PunisherXApiReloadTest` (2, P) | Komendy i aliasy rejestrowane tylko raz (`commandsRegistered`) — zmiana `aliases` wymaga restartu (U-37). | poprawić: jawny zakres reloadu (konfiguracja, języki, szablony, integracje), bez zamykania bazy, gdy ustawienia bazy się nie zmieniły; zmiany wymagające restartu zgłaszane wprost | tak |
+| RL-02 | Reload serwera | Paper: `ServerResourcesReloadedEvent` (`/minecraft:reload`, datapacki); Spigot: `ServerLoadEvent` typu `RELOAD` (`/reload`) — oba wywołują pełny reload PunisherX (RL-01). | tak | tak (inny wyzwalacz) | brak | Na Paper reload datapacków restartuje połączenie z bazą pluginu moderacji (U-37). | wycofać automatyczne powiązanie (reload PunisherX tylko jawnie) | — |
+
+## 28. Metryki, telemetria i połączenia wychodzące
+
+| ID | Funkcja | Zachowanie 1.x | Paper | Spigot | Testy | Różnice / uwagi | Decyzja 2.0 | Proxy 2.0 |
+|---|---|---|---|---|---|---|---|---|
+| MT-01 | SyntaxCore `StatsCollector` | `stats.enabled` (domyślnie `true`); wysyłka na `syntaxdevteam.pl/metrics/v1/collect/`; w JAR-ze klasy `ExternalIpLookup`, `GeoLocationResolver`, `RuntimeDetailsResolver` i plik `stats.dat`. | tak | tak | — | Zakres danych do potwierdzenia w kodzie SyntaxCore (dowód: nazwy klas i stałe w JAR-ze). Brak opisu w dokumentacji pluginu (U-36). | poprawić: opis wysyłanych danych w dokumentacji, jeden nadrzędny przełącznik (P0.4 prywatność) | tak (jeśli SyntaxCore wspiera proxy) |
+| MT-02 | FastStats (`FastStatsBridge`) | Metryki i śledzenie błędów (`reportError` w wielu miejscach); token w kodzie; przed startem dopisuje `configVersion=1` i **`submitMetrics=true`** do współdzielonego `plugins/faststats/config.properties`, jeśli brak klucza. Niezależne od `stats.enabled`. | tak | tak (inna ścieżka folderu pluginów, łapie `Throwable`) | `FastStatsConfigMigratorTest` (4, P) | Brak pluginów opcjonalnych i ostrzeżenia konfiguracyjne raportowane jako błędy (U-34, U-36). | poprawić: nie modyfikować konfiguracji współdzielonej z innymi pluginami; zgłaszać tylko wyjątki; jeden przełącznik (P0.4) | tak |
+| MT-03 | Sprawdzanie aktualizacji (SyntaxCore) | `update.check-for-updates`, `auto-download` (domyślnie `false`), źródła Hangar/GitHub/Modrinth. | tak | tak | — | — | zachować (adapter) | tak |
+| MT-04 | `/prx diag` — połączenie zewnętrzne | Test połączenia z `example.com` (R-05). | tak | tak | — | — | jak R-05 | tak |
+| MT-05 | GeoIP (MaxMind) | `geoDatabase.licenseKey`; pobranie bazy GeoLite2 z kluczem w URL; geolokalizacja IP w GUI. | tak | tak | — | Szczegóły IP i prywatności — P0.2d. | wg P0.2d / P0.4 | nie |
+| MT-06 | Powiadomienie autora (`AuthorUseNotifier`) | Wiadomość powitalna wyłącznie dla jednego UUID autora; bez uprawnień. | tak | tak | — | — | zachować (adapter bukkit, bez uprawnień) | nie |
+
+## 29. Publiczne API 1.x (`PunisherXApi`)
+
+Rejestracja: Bukkit `ServicesManager` (`ServicePriority.Normal`), wyrejestrowanie przy wyłączeniu i reloadzie.
+Artefakt Maven `pl.syntaxdevteam.punisher:PunisherX` to **cały zacieniony JAR Paper** (POM o nazwie `punisherx-api`);
+osobnego artefaktu API nie ma. Wszystkie metody zwracają `CompletableFuture` z `supplyAsync` (wspólna pula JVM).
+
+| ID | Metoda | Zachowanie 1.x | Paper | Spigot | Testy | Uwagi | Decyzja 2.0 | Proxy 2.0 |
+|---|---|---|---|---|---|---|---|---|
+| API-01 | `getLastTenPunishmentHistory(uuid)` | 10 ostatnich wpisów historii. | tak | tak | `PunisherXApiReloadTest` (pośrednio) | Zwraca wewnętrzny `PunishmentData` (typ jako `String`, `end = -1` bezterminowo, kodowanie wstrzymanego zegara Jail `end < -1` widoczne dla integracji). | zastąpić modelem `punisherx-api` (III.6); fasada starego odczytu — decyzja w III.7 | tak |
+| API-02 | `getLastTenActivePunishments(uuid)` | 10 aktywnych kar. | tak | tak | jw. | Odczyt kasuje wygasłe wiersze (U-25). | jw. | tak |
+| API-03 | `getActivePunishments(uuid, type)` / `getPunishmentHistory(uuid, type)` | Filtr typu (`ALL` domyślnie). | tak | tak | jw. | Typ jako dowolny `String`. | jw. (typ jako enum/zamknięty zbiór) | tak |
+| API-04 | `getBannedPlayers` / `getHistoryBannedPlayers` / `getJailedPlayers(limit, offset)` | Listy stronicowane. | tak | tak | jw. | — | jw. | tak (bez Jail) |
+| API-05 | `isMuted(uuid)` / `isJailed(uuid)` | Czy istnieje aktywna kara danego typu. | tak | tak | jw. | Błąd bazy ⇒ `false` (fail-open, U-14/U-39). | jw.; wynik odróżnia „nie” od „nie wiadomo” | tak (`isJailed` — nie dotyczy) |
+| API-06 | `getStaffNotes(uuid, limit 1–50, offset)` | Notatki personelu „dla zaufanych integracji”. | tak | tak | jw. | Dostępne dla każdego pluginu na serwerze bez kontroli (U-39). | zachować funkcję za jawną zgodą administratora (konfiguracja) — III.6 | tak |
+| API-07 | Zdarzenia, zapis, możliwości platformy | Brak — API tylko do odczytu, bez zdarzeń po zmianie i bez informacji o możliwościach. | — | — | — | — | nowe w III.6 (odczyt, kontrolowane nakładanie/cofanie, zdarzenia po faktycznej zmianie, możliwości, błędy) | tak |
+| API-08 | `PunisherXIdentityMigrationService` | Usługa migracji tożsamości rejestrowana w `ServicesManager` (tylko Paper). | tak | nie | — | Opis — P0.2d. | wg P0.2d | — |
+
+## 30. Ustalenia części 3 (błędy i niespójności 1.x)
+
+| ID | Waga | Ustalenie | Dowód | Wymaganie 2.0 |
+|---|---|---|---|---|
+| U-29 | średnia (prywatność) | Webhook Discord nie zna `--silent`: kary nałożone „po cichu” są publikowane na kanale Discord, a DiscordSRV w tej samej sytuacji milczy. Webhook nie obejmuje KICK (zapis tylko w historii), cofnięć ani zmian powodu i nie filtruje treści (DiscordSRV redaguje IP i Markdown); błędy wysyłki widać tylko w logu debug. | `DiscordWebhook.sendPunishmentWebhook` (brak parametru `silent`), wywołania w `DatabaseHandler.addPunishment`/`addMarkedPunishment`; `DiscordSrvNotificationPolicy.render` | Jeden mechanizm powiadomień po zatwierdzeniu decyzji ze wspólną polityką `silent`, redakcji i zestawu zdarzeń (IV.6). |
+| U-30 | średnia (bezpieczeństwo) | Panel DscBridgeAPI: wartość `nick` z komendy slash jest wstawiana bez walidacji do szablonu komendy wykonywanej przez **konsolę** (np. nick `Steve --force` dopisuje flagę, a konsola pomija ochronę celu i limity czasu); przyciski panelu w kodzie PunisherX nie sprawdzają roli klikającego (rola sprawdzana tylko przy komendzie slash), kontekst jest wielokrotnego użytku przez 6 h; w historii wykonawcą jest konsola zamiast konta Discord. | `DiscordBridge.startDscBridge` (`registerInteractionHandler`, `applyPlaceholders`, `dispatchServerCommand`); analiza kodu — kontrola ról po stronie DscBridgeAPI niezweryfikowana | Panel wywołuje przypadek użycia core z wykonawcą = tożsamość Discord, walidacją celu i kontrolą uprawnień przy każdej interakcji; do tego czasu domyślnie wyłączony (IV.6). |
+| U-31 | średnia | `config.yml` ma dwie niezależne kopie w pamięci zapisywane całymi plikami: BoostedYAML (`cfg`, presety GUI) i Bukkit (`config`, `/setjail`, `/setunjail`, `ConfigGUI`). Presety aktualizują też widok Bukkit, ale nie odwrotnie — np. `/setjail`, a potem edycja presetu zapisuje plik ze starą lokalizacją więzienia; zmiana znika po reloadzie/restarcie. | `PunishPresetManager.persist`, `ConfigGUI`, `ConfigGuiSettings.save`, `SetjailCommand`, `SetSpawnCommand`; analiza kodu (do potwierdzenia testem w IV.5) | Jeden model konfiguracji z jednym zapisem; dane zmieniane w grze poza plikiem administratora (IV.5). |
+| U-32 | średnia | „Usuń dane gracza” w GUI wymaga tylko `punisherx.cmd.clear_all`, wyrzuca gracza i trwale kasuje kary, **całą historię** i pamięć IP bez audytu i kopii (a pomija notatki, zgłoszenia, `bridge_events` — U-23). `/clearall` nie kasuje historii, więc to samo uprawnienie daje w GUI znacznie szerszą operację. | `ConfirmDeleteGUI`, `PlayerActionGUI`, `DatabaseHandler.deletePlayerData` | Usunięcie danych gracza jako operacja core z osobnym uprawnieniem, potwierdzeniem, audytem i kompletnym zakresem (P0.4 retencja). |
+| U-33 | niska | GUI: przycisk „cofnij” pokazuje aktywne kary bez `punisherx.cmd.check` (wymaganego przez przycisk „aktywne kary” do tego samego widoku); notatki i szybkie kary wykonywane jako komendy tekstowe (`performCommand`); ok. 38 tekstów na sztywno po angielsku i nawigacja `AdminListGUI` po polsku; powód i operator wstawiane do MiniMessage bez ucieczki; `BanListGUI`/`JailListGUI` nieużywane; statystyki z `world/stats` (ścieżka na sztywno). | klasy `gui/**`, `PlayerStats.kt` | Każda akcja sprawdza uprawnienie w core przy wykonaniu; teksty jako klucze komunikatów; dane jako tekst (IV.3). |
+| U-34 | niska | Martwe integracje (Vault/VaultUnlocked — kod zakomentowany, MiniPlaceholders — samo wykrycie, LPC — tylko deskryptor) oraz zgłaszanie braku opcjonalnych pluginów (Paper: EssentialsX zawsze, obie edycje: PlaceholderAPI, MiniPlaceholders) jako ostrzeżeń **i błędów do FastStats**. | `HookHandler` obu edycji, `paper-plugin.yml`, `plugin.yml` | Integracje opcjonalne bez fałszywych błędów; usunięcie martwych deklaracji (IV.6). |
+| U-35 | niska (wydajność) | PlaceholderAPI wykonuje zapytania SQL synchronicznie w `onPlaceholderRequest` (zwykle wątek główny, odświeżanie tablic wyników), bez cache; `*_remaining_time` zwraca pusty tekst dla kar bezterminowych; listy kar dowolnego gracza dostępne przez sufiks `_<nick>`. | `PlaceholderHandler` | Odczyt z cache stanu kar (II.8); jawna semantyka „bezterminowo”; decyzja o placeholderach innych graczy (IV.6). |
+| U-36 | średnia (prywatność) | Dwa kanały telemetrii o różnych przełącznikach: `stats.enabled` (SyntaxCore) i FastStats (metryki + błędy), przy czym PunisherX sam dopisuje `submitMetrics=true` do współdzielonej konfiguracji FastStats; brak opisu wysyłanych danych w dokumentacji. | `FastStatsBridge`, `FastStatsConfigMigrator`, `config.yml` `stats`, JAR SyntaxCore | Jeden nadrzędny przełącznik, opis danych, brak modyfikacji konfiguracji innych komponentów (P0.4). |
+| U-37 | niska | Reload: pełna reinicjalizacja z zamknięciem i ponownym otwarciem bazy; błąd inicjalizacji wyłącza plugin; aliasy i komendy nie są przeładowywane; reload datapacków (`/minecraft:reload`) uruchamia reload PunisherX (Paper; Spigot reaguje na `/reload`). | `PunisherX.onReload/reloadMyConfig`, `PluginInitializer.registerCommands`, `ReloadListener` | Jawny zakres reloadu; zmiany wymagające restartu zgłaszane wprost; brak powiązania z reloadem zasobów serwera (IV.5). |
+| U-38 | niska | Backup zawsze do `dump/backup.sql` (nadpisywany bez historii); plik zawiera dane osobowe bez informacji dla administratora. | `DatabaseHandler.exportDatabase`, `DatabaseBackup` | Pliki kopii z datą, opis zawartości i retencji (VII.1, P0.4). |
+| U-39 | niska | API 1.x: błąd bazy daje pustą listę lub `false` (np. `isMuted`); ujawnia wewnętrzny `PunishmentData` z kodowaniem czasu Jail; notatki personelu dostępne dla każdego pluginu; artefakt Maven to cały JAR Paper. | `PunisherXApiImpl`, `PunishmentData`, `build.gradle.kts` (`publishing`) | Osobny artefakt `punisherx-api` bez klas implementacji, wyniki z błędami, kontrola dostępu do danych wrażliwych (III.6). |
+| U-40 | niska | Tłumaczenia niekompletne i rozjechane między edycjami (od 1 do 34 brakujących kluczy wobec EN, klucze nadmiarowe w KO/PL); niespójny kod języka ukraińskiego (`UK` w komentarzu, `ua` w pliku). | skrypt porównujący klucze-liście `lang/messages_*.yml` obu edycji | Test kompletności tłumaczeń wobec EN; jeden zestaw plików (P0.2f, IV.5). |
+
+## 31. Podsumowanie decyzji części 3 dla P0.4 i kolejnych etapów
+
+Do zapisania w `DECISIONS.md` (P0.4) jako decyzje zatwierdzone przez agenta:
+
+19. Widoki (GUI, dialog, książka, czat, panel Discord) są cienkimi klientami przypadków użycia core: nie zawierają
+    reguł kar, nie wykonują komend tekstowych jako API, każda akcja sprawdza uprawnienie w core w chwili wykonania.
+    Wybór widoku: jeden klucz na funkcję (`AUTO|GUI|DIALOG|BOOK|CHAT`) z jawnym fallbackiem wg katalogu możliwości.
+20. GUI ekwipunku i książki w `punisherx-bukkit` (IV.3), dialogi w `punisherx-paper` (IV.4) z refleksyjną izolacją
+    nowszego API; żaden z nich nie jest rejestrowany na proxy.
+21. „Usuń dane gracza” jako jedna operacja core z osobnym uprawnieniem, potwierdzeniem, audytem i pełnym zakresem
+    danych (zasady retencji — P0.4).
+22. Konfiguracja: jeden model i jeden zapis atomowy na plik; dane zmieniane w grze (lokalizacje Jail, presety, lista
+    ukrytych graczy) przechowywane poza `config.yml` administratora; walidacja przed startem/reloadem zachowana;
+    migracje konfiguracji wersjonowane z kopią (wzorzec 1.x), migracja 1.x→2.0 jako jawne narzędzie (VII.1).
+23. Integracje jako opcjonalne adaptery z testem „plugin nieobecny”; brak opcjonalnego pluginu nie jest błędem;
+    martwe integracje (Vault, VaultUnlocked, MiniPlaceholders, LPC) usunięte, o ile IV.6 nie dostarczy funkcji.
+24. Powiadomienia (webhook, DiscordSRV, proxy) jako subskrybenci zdarzeń po zatwierdzeniu decyzji, ze wspólną
+    polityką `silent`, redakcji danych i zestawu zdarzeń (polityka DiscordSRV 1.x jako punkt wyjścia).
+25. Panel DscBridgeAPI: wywołanie core z wykonawcą = tożsamość Discord, walidacją celu i kontrolą ról przy każdej
+    interakcji; do czasu spełnienia tych warunków integracja domyślnie wyłączona.
+26. PlaceholderAPI: identyfikatory `prx_*` zachowane dla zgodności, odczyt wyłącznie z cache stanu kar.
+27. Telemetria: jeden nadrzędny przełącznik, udokumentowany zakres danych, brak modyfikacji konfiguracji innych
+    komponentów, zgłaszanie tylko rzeczywistych wyjątków (rozstrzygnięcie prywatności — P0.4).
+28. Reload: jawny zakres (konfiguracja, języki, szablony, integracje), bez restartu połączenia z bazą przy
+    niezmienionych ustawieniach bazy, zmiany wymagające restartu zgłaszane wprost; brak automatycznego reloadu
+    przy reloadzie zasobów serwera (`/minecraft:reload`).
+29. Backup: pliki kopii z datą (bez nadpisywania), opis zawartości, bezpieczny parser `INSERT` 1.x jako wzorzec,
+    jawny tryb importu; część narzędzia migracji (VII.1).
+30. API: osobny artefakt `punisherx-api` bez klas implementacji (zgodnie z §3.2 strategii), wyniki rozróżniające
+    „brak” od „błędu”, dostęp do notatek personelu za zgodą administratora; ocena fasady starego API odczytowego
+    w III.7 na podstawie API-01…API-06.
+31. Języki: EN źródłem kluczy, test kompletności tłumaczeń, wszystkie teksty interfejsu jako klucze komunikatów,
+    jeden zestaw plików dla platform (szczegóły kodów języków — P0.2f).
