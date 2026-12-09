@@ -125,9 +125,45 @@ def stage():
                 else:
                     jar.writestr('plugin.yml', f'name: SyntaxLab\nversion: "1"\nmain: syntaxlab.Probe\napi-version: "1.20"\ndepend: [{p["plugin"]}]\n')
                     jar.writestr('paper-plugin.yml', f'name: SyntaxLab\nversion: "1"\nmain: syntaxlab.Probe\napi-version: "1.20"\nfolia-supported: true\ndependencies:\n  server:\n    {p["plugin"]}:\n      load: BEFORE\n      required: true\n      join-classpath: true\n')
+        if p.get('permission_catalog'):
+            stage_catalog(p, directory)
         (directory / 'artifact.json').write_text(json.dumps(p, indent=2) + '\n')
         records.append(p)
+    check_catalog_owners(records)
     (dist / 'manifest.json').write_text(json.dumps(records, indent=2) + '\n')
+
+def stage_catalog(p, directory):
+    """Stages the permission catalog of the tested build next to its JAR (role generator on SyntaxDevTeam.pl)."""
+    source = ROOT / p['permission_catalog']
+    if not source.is_file():
+        raise ValueError(f'Permission catalog missing (is permissionCatalog configured for {p["gradle_project"]}?): {source}')
+    try:
+        catalog = json.loads(source.read_text(encoding='utf-8'))
+    except json.JSONDecodeError as error:
+        raise ValueError(f'Permission catalog is not JSON: {source}: {error}') from error
+    if not isinstance(catalog, dict) or catalog.get('schema') not in (1, 2) or not catalog.get('permissions'):
+        raise ValueError(f'Not a permission catalog (schema 1 or 2 with permissions): {source}')
+    if catalog.get('version') != p['version']:
+        raise ValueError(f'Permission catalog version {catalog.get("version")} does not match {p["id"]} {p["version"]}')
+    target = directory / 'permissions.json'
+    shutil.copyfile(source, target)
+    p['catalog_file'] = 'permissions.json'
+    p['catalog_sha256'] = sha256(target)
+
+def check_catalog_owners(records):
+    """The portal keeps one catalog per project and version: only one product of a project may send it."""
+    owners = {}
+    for p in records:
+        if p.get('catalog_file'):
+            if p['project'] in owners:
+                raise ValueError(f'Both {owners[p["project"]]} and {p["id"]} publish a permission catalog for {p["project"]}')
+            owners[p['project']] = p['id']
+
+def check_catalog(p):
+    catalog = ROOT / 'dist' / p['id'] / p['catalog_file']
+    if sha256(catalog) != p['catalog_sha256']:
+        raise ValueError(f'Permission catalog changed after build: {catalog}')
+    return catalog
 
 def manifest():
     return json.loads((ROOT / 'dist/manifest.json').read_text())
@@ -217,6 +253,13 @@ def publish():
             'https://syntaxdevteam.pl/api/v2/builds/ci/' + p['project'], '-H','X-Build-Token: '+token,
             '-F',f'metadata=<{meta};type=application/json',
             '-F',f'artifact=@{artifact};filename={p["filename"]};type=application/java-archive'], check=True)
+    for p in manifest():
+        if not p.get('catalog_file'): continue
+        catalog = check_catalog(p)
+        # Re-sending the same version replaces it on the portal, so a rerun is harmless.
+        subprocess.run(['curl','--fail-with-body','--connect-timeout','20','--max-time','60', '-X','POST',
+            'https://syntaxdevteam.pl/api/v2/builds/ci/' + p['project'] + '/permissions', '-H','X-Build-Token: '+token,
+            '-H','Content-Type: application/json','--data-binary','@'+str(catalog)], check=True)
 
 def release():
     records = [p for p in manifest() if p['channel'] == 'snapshot']

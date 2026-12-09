@@ -200,6 +200,15 @@ permissions:
   punisherx.cmd.unwarn:
     description: Allows removing the last warning from a player.
     default: op
+  punisherx.cmd.change_reason:
+    description: Allows changing the reason of an existing punishment.
+    default: op
+  punisherx.cmd.clear_all:
+    description: Allows clearing all active punishments of a player.
+    default: op
+  punisherx.cmd.unmark:
+    description: Allows reversing marked penalties and pausing or resuming anti-cheat checks.
+    default: op
   punisherx.cmd.unpunish:
     description: Allows reversing a punishment and its escalation count.
     default: op

@@ -9,7 +9,8 @@
     "jar_dir": "punisherx-paper/build/libs",
     "archive_base": "PunisherX-Paper",
     "artifact_base": "PunisherX-Paper",
-    "version_source": "punisherx-paper/src/main/kotlin/pl/syntaxdevteam/punisher/compatibility/VersionChecker.kt"
+    "version_source": "punisherx-paper/src/main/kotlin/pl/syntaxdevteam/punisher/compatibility/VersionChecker.kt",
+    "permission_catalog": "punisherx-paper/build/catalog/permissions.json"
   },
   {
     "id": "punisherx-spigot",

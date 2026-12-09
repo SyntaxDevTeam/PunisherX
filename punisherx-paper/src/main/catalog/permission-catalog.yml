@@ -1,0 +1,262 @@
+# Permission catalog metadata for the role generator on SyntaxDevTeam.pl (docs/permission-catalog.md).
+#
+# The list of permissions, their `default` and the English descriptions come from
+# src/main/resources/paper-plugin.yml. This file adds what the descriptor cannot hold:
+#   category     – id from `categories` below (shown as a group in the generator)
+#   pl           – Polish description
+#   en           – optional; overrides the description from paper-plugin.yml
+#   replaces     – old node names this permission took over (PermissionChecker.legacyToNew);
+#                  the generator rewrites saved roles and LuckPerms commands to the new name
+#   since        – optional; plugin version that added the permission
+#
+# `./gradlew :punisherx-paper:generatePermissionCatalog` (also part of `check`) fails when a declared
+# permission is missing here, an entry here is not declared, or the code checks a node that is
+# neither declared nor listed under `replaces`.
+
+categories:
+  - id: punish
+    name: { pl: Nakładanie kar, en: Punishing }
+  - id: revoke
+    name: { pl: Cofanie i zmiana kar, en: Revoking and changing punishments }
+  - id: lookup
+    name: { pl: Sprawdzanie graczy, en: Looking up players }
+  - id: notify
+    name: { pl: Powiadomienia, en: Notifications }
+  - id: staff
+    name: { pl: Notatki i zgłoszenia, en: Notes and reports }
+  - id: bypass
+    name: { pl: Odporność na kary, en: Immunity to punishments }
+  - id: privacy
+    name: { pl: Prywatność, en: Privacy }
+  - id: admin
+    name: { pl: Administracja, en: Administration }
+
+permissions:
+  # --- Nakładanie kar
+  punisherx.cmd.ban:
+    category: punish
+    pl: Pozwala zbanować gracza (/ban).
+    replaces: [punisherx.ban]
+  punisherx.cmd.banip:
+    category: punish
+    pl: Pozwala zbanować adres IP gracza (/banip).
+    replaces: [punisherx.banip]
+  punisherx.cmd.mute:
+    category: punish
+    pl: Pozwala wyciszyć gracza (/mute).
+    replaces: [punisherx.mute]
+  punisherx.cmd.warn:
+    category: punish
+    pl: Pozwala dać graczowi ostrzeżenie (/warn).
+    replaces: [punisherx.warn]
+  punisherx.cmd.kick:
+    category: punish
+    pl: Pozwala wyrzucić gracza z serwera (/kick).
+    replaces: [punisherx.kick]
+  punisherx.cmd.jail:
+    category: punish
+    pl: Pozwala wsadzić gracza do więzienia (/jail).
+    replaces: [punisherx.jail]
+  punisherx.cmd.punish:
+    category: punish
+    pl: Pozwala ukarać gracza według gotowego szablonu kary (/punish).
+
+  # --- Cofanie i zmiana kar
+  punisherx.cmd.unban:
+    category: revoke
+    pl: Pozwala odbanować gracza lub adres IP (/unban).
+    replaces: [punisherx.unban]
+  punisherx.cmd.unmute:
+    category: revoke
+    pl: Pozwala zdjąć wyciszenie (/unmute).
+    replaces: [punisherx.unmute]
+  punisherx.cmd.unwarn:
+    category: revoke
+    pl: Pozwala usunąć ostatnie ostrzeżenie gracza (/unwarn).
+    replaces: [punisherx.unwarn]
+  punisherx.cmd.unjail:
+    category: revoke
+    pl: Pozwala wypuścić gracza z więzienia (/unjail).
+    replaces: [punisherx.unjail]
+  punisherx.cmd.unpunish:
+    category: revoke
+    pl: Pozwala cofnąć karę razem z licznikiem eskalacji (/unpunish).
+  punisherx.cmd.unmark:
+    category: revoke
+    pl: Pozwala cofać kary oznaczone przez anty-cheat oraz wstrzymywać i wznawiać jego sprawdzanie.
+  punisherx.cmd.clear_all:
+    category: revoke
+    pl: Pozwala usunąć wszystkie aktywne kary gracza.
+    replaces: [punisherx.clearall]
+  punisherx.cmd.change_reason:
+    category: revoke
+    pl: Pozwala zmienić powód nałożonej kary.
+
+  # --- Sprawdzanie graczy
+  punisherx.cmd.check:
+    category: lookup
+    pl: Pozwala sprawdzić aktywne kary innego gracza (/check). Do sprawdzenia siebie niepotrzebne.
+  punisherx.check:
+    category: lookup
+    pl: Stara nazwa punisherx.cmd.check – zostawiona dla zgodności, używaj nowej.
+  punisherx.cmd.history:
+    category: lookup
+    pl: Pozwala przejrzeć całą historię kar innego gracza (/history). Do sprawdzenia siebie niepotrzebne.
+    replaces: [punisherx.history]
+  punisherx.cmd.banlist:
+    category: lookup
+    pl: Pozwala wyświetlić listę zbanowanych graczy (/banlist).
+    replaces: [punisherx.banlist]
+  punisherx.view_ip:
+    category: lookup
+    pl: Pozwala widzieć adres IP gracza w /check i /history (z zachowaniem ustawień prywatności).
+
+  # --- Powiadomienia
+  punisherx.see:
+    category: notify
+    pl: Pokazuje wszystkie powiadomienia o karach.
+  punisherx.see.ban:
+    category: notify
+    pl: Pokazuje powiadomienia o banach.
+  punisherx.see.banip:
+    category: notify
+    pl: Pokazuje powiadomienia o banach na IP.
+  punisherx.see.unban:
+    category: notify
+    pl: Pokazuje powiadomienia o odbanowaniu.
+  punisherx.see.mute:
+    category: notify
+    pl: Pokazuje powiadomienia o wyciszeniach.
+  punisherx.see.unmute:
+    category: notify
+    pl: Pokazuje powiadomienia o zdjęciu wyciszenia.
+  punisherx.see.warn:
+    category: notify
+    pl: Pokazuje powiadomienia o ostrzeżeniach.
+    replaces: [punisherx.see.warns]
+  punisherx.see.unwarn:
+    category: notify
+    pl: Pokazuje powiadomienia o usunięciu ostrzeżenia.
+  punisherx.see.kick:
+    category: notify
+    pl: Pokazuje powiadomienia o wyrzuceniu z serwera.
+  punisherx.see.jail:
+    category: notify
+    pl: Pokazuje powiadomienia o wsadzeniu do więzienia.
+  punisherx.see.unjail:
+    category: notify
+    pl: Pokazuje powiadomienia o wypuszczeniu z więzienia.
+  punisherx.see.update:
+    category: notify
+    pl: Pokazuje powiadomienia o nowej wersji pluginu.
+    replaces: [punisherx.update.notify]
+
+  # --- Notatki i zgłoszenia
+  punisherx.see.notes:
+    category: staff
+    pl: Pozwala czytać prywatne notatki administracji o graczach.
+  punisherx.manage.notes:
+    category: staff
+    pl: Pozwala dodawać i usuwać prywatne notatki administracji (/note).
+  punisherx.see.reports:
+    category: staff
+    pl: Pokazuje powiadomienia o nowych zgłoszeniach graczy.
+  punisherx.manage.reports:
+    category: staff
+    pl: Pozwala rozpatrywać i odrzucać zgłoszenia graczy.
+
+  # --- Odporność na kary
+  punisherx.bypass:
+    category: bypass
+    pl: Gracz jest odporny na wszystkie kary.
+  punisherx.bypass.ban:
+    category: bypass
+    pl: Gracza nie da się zbanować.
+  punisherx.bypass.banip:
+    category: bypass
+    pl: Gracza nie da się zbanować na IP.
+  punisherx.bypass.mute:
+    category: bypass
+    pl: Gracza nie da się wyciszyć.
+  punisherx.bypass.warn:
+    category: bypass
+    pl: Gracz nie może dostać ostrzeżenia.
+  punisherx.bypass.kick:
+    category: bypass
+    pl: Gracza nie da się wyrzucić z serwera.
+  punisherx.bypass.jail:
+    category: bypass
+    pl: Gracza nie da się wsadzić do więzienia.
+
+  # --- Prywatność
+  punisherx.privacy.hide_ip:
+    category: privacy
+    pl: Ukrywa adres IP posiadacza przed wszystkimi, także przed osobami z punisherx.view_ip.
+
+  # --- Administracja
+  punisherx.cmd.prx:
+    category: admin
+    pl: Pozwala używać komendy /punisherx (/prx).
+    replaces: [punisherx.prx, punisherx.version, punisherx.reload]
+  punisherx.cmd.panel:
+    category: admin
+    pl: Pozwala otworzyć panel GUI (/panel).
+  punisherx.manage:
+    category: admin
+    pl: Pozwala zarządzać pluginem, w tym ustawiać więzienie i miejsce odrodzenia.
+  punisherx.manage.set_jail:
+    category: admin
+    pl: Pozwala ustawić lokalizację więzienia.
+    replaces: [punisherx.setjail]
+  punisherx.manage.set_spawn:
+    category: admin
+    pl: Pozwala ustawić miejsce, w którym gracz pojawia się po wyjściu z więzienia.
+  punisherx.migrate:
+    category: admin
+    pl: Pozwala przenieść bazę danych na inny typ.
+  punisherx.owner:
+    category: admin
+    pl: Daje dostęp do wszystkich komend PunisherX.
+
+# Ready roles the generator starts with. Entries as in the generator: node, -node, prefix.*.
+templates:
+  - name: helper
+    include: []
+    permissions:
+      - punisherx.cmd.kick
+      - punisherx.cmd.mute
+      - punisherx.cmd.unmute
+      - punisherx.cmd.warn
+      - punisherx.cmd.check
+      - punisherx.cmd.history
+      - punisherx.see.kick
+      - punisherx.see.mute
+      - punisherx.see.unmute
+      - punisherx.see.warn
+      - punisherx.see.unwarn
+      - punisherx.see.reports
+      - punisherx.see.notes
+  - name: moderator
+    include: [helper]
+    permissions:
+      - punisherx.cmd.ban
+      - punisherx.cmd.unban
+      - punisherx.cmd.jail
+      - punisherx.cmd.unjail
+      - punisherx.cmd.unwarn
+      - punisherx.cmd.punish
+      - punisherx.cmd.unpunish
+      - punisherx.cmd.banlist
+      - punisherx.cmd.panel
+      - punisherx.cmd.change_reason
+      - punisherx.manage.notes
+      - punisherx.manage.reports
+      - punisherx.see.*
+  - name: admin
+    include: [moderator]
+    permissions:
+      - punisherx.cmd.*
+      - punisherx.manage
+      - punisherx.manage.*
+      - punisherx.view_ip
+      - punisherx.migrate

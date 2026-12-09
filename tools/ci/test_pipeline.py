@@ -128,4 +128,50 @@ class ContractTests(unittest.TestCase):
                 matrix=json.loads((root/'output').read_text().splitlines()[0].split('=',1)[1])
                 self.assertEqual(set(matrix),{'include'})
 
+    def test_permission_catalog_is_staged_with_its_checksum(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            source=root/'build/permissions.json'
+            source.parent.mkdir(parents=True)
+            source.write_text(json.dumps({'schema':2,'version':'1.0-DEV','permissions':[{'node':'x.y'}]}))
+            (root/'dist/paper').mkdir(parents=True)
+            p={'id':'paper','project':'x','gradle_project':':x','version':'1.0-DEV','permission_catalog':'build/permissions.json'}
+            with patch.object(pipeline,'ROOT',root):
+                pipeline.stage_catalog(p, root/'dist/paper')
+                self.assertEqual(p['catalog_file'],'permissions.json')
+                self.assertEqual(pipeline.check_catalog(p),root/'dist/paper/permissions.json')
+                (root/'dist/paper/permissions.json').write_text('{}')
+                with self.assertRaisesRegex(ValueError,'changed after build'): pipeline.check_catalog(p)
+    def test_permission_catalog_must_exist_match_the_version_and_be_a_catalog(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            (root/'build').mkdir()
+            (root/'dist/paper').mkdir(parents=True)
+            p={'id':'paper','project':'x','gradle_project':':x','version':'1.0-DEV','permission_catalog':'build/permissions.json'}
+            with patch.object(pipeline,'ROOT',root):
+                with self.assertRaisesRegex(ValueError,'missing'): pipeline.stage_catalog(dict(p), root/'dist/paper')
+                for body, message in (('{','not JSON'), ('{"schema":3,"version":"1.0-DEV","permissions":[1]}','Not a permission catalog'),
+                                      ('{"schema":2,"version":"0.9-DEV","permissions":[1]}','does not match')):
+                    (root/'build/permissions.json').write_text(body)
+                    with self.assertRaisesRegex(ValueError,message): pipeline.stage_catalog(dict(p), root/'dist/paper')
+    def test_one_permission_catalog_per_project(self):
+        pipeline.check_catalog_owners([{'id':'paper','project':'x','catalog_file':'permissions.json'},{'id':'spigot','project':'x'}])
+        with self.assertRaisesRegex(ValueError,'Both paper and spigot'):
+            pipeline.check_catalog_owners([{'id':'paper','project':'x','catalog_file':'p'},{'id':'spigot','project':'x','catalog_file':'p'}])
+    def test_catalog_is_sent_after_the_jar_to_the_permissions_endpoint(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            (root/'dist/paper').mkdir(parents=True)
+            (root/'dist/paper/plugin.jar').write_bytes(b'jar')
+            (root/'dist/paper/permissions.json').write_text('{}')
+            p={'id':'paper','project':'x','filename':'plugin.jar','sha256':pipeline.sha256(root/'dist/paper/plugin.jar'),'size':3,
+               'channel':'dev','platform':'paper','family':'server','game_versions':[],'version':'1.0-DEV',
+               'catalog_file':'permissions.json','catalog_sha256':pipeline.sha256(root/'dist/paper/permissions.json')}
+            env={'BUILD_CI_TOKEN':'t','GITHUB_SHA':'a'*40,'GITHUB_RUN_ID':'1','GITHUB_RUN_NUMBER':'1','GITHUB_REF_NAME':'main'}
+            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[p]), patch.dict(os.environ,env), \
+                 patch.object(pipeline.subprocess,'check_output',return_value=''), patch.object(pipeline.subprocess,'run') as command:
+                pipeline.publish()
+                urls=[next(arg for arg in call.args[0] if arg.startswith('https://')) for call in command.call_args_list]
+                self.assertEqual(urls,['https://syntaxdevteam.pl/api/v2/builds/ci/x','https://syntaxdevteam.pl/api/v2/builds/ci/x/permissions'])
+
 if __name__ == '__main__': unittest.main()

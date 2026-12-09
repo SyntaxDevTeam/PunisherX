@@ -16,9 +16,19 @@ plugins {
     id("io.papermc.hangar-publish-plugin")
     id("xyz.jpenilla.run-paper")
     id("pl.syntaxdevteam.plugindeployer")
+    id("pl.syntaxdevteam.permission-catalog")
 }
 
 group = "pl.syntaxdevteam.punisher"
+
+// Permission catalog for the role generator on SyntaxDevTeam.pl (docs/permission-catalog.md).
+permissionCatalog {
+    pluginName.set("PunisherX")
+    namespace.set("punisherx")
+    descriptor.set(file("src/main/resources/paper-plugin.yml"))
+    metadata.set(file("src/main/catalog/permission-catalog.yml"))
+    sources.from("src/main/kotlin")
+}
 description = "Advanced punishment system for Minecraft servers with commands like warn, mute, jail, ban, kick and more."
 
 val targetJavaVersion = 21
