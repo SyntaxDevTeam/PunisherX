@@ -737,7 +737,7 @@ z harmonogramu, nie z ruchu gracza; restart, wejście, wyjście i koniec kary po
 
 ## 35. Różnice Paper / Spigot w tej części
 
-| Obszar | Paper | Spigot | Klasyfikacja (wstępna, pełna w P0.2e) |
+| Obszar | Paper | Spigot | Klasyfikacja (pełna klasyfikacja kodu: [PAPER-SPIGOT-DIFF.md](PAPER-SPIGOT-DIFF.md)) |
 |---|---|---|---|
 | Migracja kont (TZ-08, J-11) | usługa + magazyn + kopie IP/Jail | brak | funkcjonalna — brak odpowiednika |
 | Logowanie (IP-01) | dwa nasłuchy (≥ 1.21.7: pre-login + walidacja; starsze: `PlayerLoginEvent`) | `AsyncPlayerPreLoginEvent` | techniczna (API platformy); dla starszego Paper — wydajnościowa (U-57) |
