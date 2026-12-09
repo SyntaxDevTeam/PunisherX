@@ -16,7 +16,6 @@ group = "pl.syntaxdevteam.punisher"
 version = "1.9.1-DEV"
 description = "Advanced punishment system for Minecraft servers with commands like warn, mute, jail, ban, kick and more."
 
-val bridgeVersion = "1.2.1-R0.1-SNAPSHOT"
 val syntaxCoreVersion = libs.versions.syntaxcore.get()
 val messageHandlerVersion = libs.versions.messagehandler.get()
 val databaseRuntimeDependencies = listOf(libs.syntaxdb.core, libs.hikari, libs.mysql.jdbc, libs.protobuf,
@@ -29,7 +28,7 @@ subprojects {
     }
 
     group = rootProject.group
-    version = if (name.endsWith("-bridge")) bridgeVersion else rootProject.version
+    version = rootProject.version
 
     if (name in setOf("punisherx-paper", "punisherx-spigot")) {
         pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
@@ -56,12 +55,10 @@ subprojects {
 
 tasks.register("buildAll") {
     group = "build"
-    description = "Builds all enabled PunisherX server and proxy modules"
+    description = "Builds all enabled PunisherX server modules"
     val enabledBuilds = listOf(
         ":punisherx-paper",
         ":punisherx-spigot",
-        ":punisherx-velocity-bridge",
-        ":punisherx-bungee-bridge",
     ).filter { findProject(it) != null }
         .map { "$it:build" }
     dependsOn(enabledBuilds)
@@ -73,22 +70,13 @@ tasks.register("deploySpigotOnly") {
     dependsOn(":punisherx-spigot:deployPluginToSpigot")
 }
 
-// Server plugins and Velocity download their DB runtime. BungeeCord bundles it.
+// Server plugins download their DB runtime instead of bundling it.
 subprojects {
     val verifyDatabaseBundle = tasks.register("verifyDatabaseBundle") {
         group = "verification"
-        description = "Checks the database runtime packaging contract for server and proxy JARs"
+        description = "Checks the database runtime packaging contract for server JARs"
         doLast {
             val bundle = tasks.named<ShadowJar>("shadowJar")
-            val required = listOf(
-                "pl/syntaxdevteam/syntaxdb/Database.class",
-                "com/zaxxer/hikari/HikariDataSource.class",
-                "com/mysql/cj/jdbc/Driver.class",
-                "org/postgresql/Driver.class",
-                "org/sqlite/JDBC.class",
-                "com/microsoft/sqlserver/jdbc/SQLServerDriver.class",
-                "META-INF/services/java.sql.Driver",
-            )
             ZipFile(bundle.get().archiveFile.get().asFile).use { jar ->
                 if (project.name in setOf("punisherx-paper", "punisherx-spigot")) {
                     val forbidden = listOf("pl/syntaxdevteam/core/", "pl/syntaxdevteam/syntaxdb/", "com/zaxxer/hikari/", "org/sqlite/",
@@ -127,27 +115,6 @@ subprojects {
                         check(!descriptor.contains("org.jetbrains.kotlin:kotlin-stdlib")) {
                             "Spigot must load Kotlin through Libby"
                         }
-                    }
-                } else if (project.name == "punisherx-velocity-bridge") {
-                    check(bundle.get().archiveFile.get().asFile.length() < 10_000_000) {
-                        "Velocity bridge must stay below the 10 MB Hangar upload limit"
-                    }
-                    val forbidden = listOf("pl/syntaxdevteam/syntaxdb/", "com/zaxxer/hikari/",
-                        "com/mysql/", "com/google/protobuf/", "org/sqlite/", "org/postgresql/", "com/microsoft/sqlserver/")
-                    check(jar.entries().asSequence().none { entry -> forbidden.any { entry.name.startsWith(it) } }) {
-                        "Database libraries must not be bundled in the Velocity bridge"
-                    }
-                    val manifest = requireNotNull(jar.getEntry("velocity-libraries.txt"))
-                    val coordinates = jar.getInputStream(manifest).bufferedReader().use { it.readLines().filter(String::isNotBlank) }
-                    check(coordinates == listOf(libs.syntaxdb.core, libs.hikari, libs.mysql.jdbc, libs.protobuf).map { it.get().toString() }) {
-                        "Velocity runtime library manifest does not match the version catalog"
-                    }
-                    check(jar.getEntry("pl/syntaxdevteam/punisher/bridge/velocity/libs/libby/VelocityLibraryManager.class") != null) {
-                        "Missing relocated Libby loader in the Velocity bridge"
-                    }
-                } else {
-                    required.forEach { entry ->
-                        check(jar.getEntry(entry) != null) { "Database runtime is incomplete: missing $entry in ${project.name}" }
                     }
                 }
             }

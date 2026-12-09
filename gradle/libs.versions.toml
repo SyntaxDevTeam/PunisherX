@@ -10,9 +10,6 @@ permission-catalog = "1.2.0"
 paper-api = "1.20.6-R0.1-SNAPSHOT"
 paper-modern-api = "1.21.11-R0.1-SNAPSHOT"
 spigot-api = "1.20.6-R0.1-SNAPSHOT"
-velocity-api = "4.3.1"
-bungeecord-api = "26.1-R0.1-SNAPSHOT"
-brigadier = "1.0.500"
 
 syntaxcore = "1.6.0-R0.1-SNAPSHOT"
 syntaxcoreProxy = "1.5.0-R0.1-SNAPSHOT"
@@ -62,9 +59,6 @@ kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotl
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }
 paper-modern-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-modern-api" }
 spigot-api = { module = "org.spigotmc:spigot-api", version.ref = "spigot-api" }
-velocity-api = { module = "com.velocitypowered:velocity-api", version.ref = "velocity-api" }
-bungeecord-api = { module = "net.md-5:bungeecord-api", version.ref = "bungeecord-api" }
-brigadier = { module = "com.mojang:brigadier", version.ref = "brigadier" }
 
 syntaxdb-core = { module = "pl.syntaxdevteam:syntaxdb-core", version.ref = "syntaxdb" }
 hikari = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
@@ -80,7 +74,6 @@ syntaxcore-proxy = { module = "pl.syntaxdevteam:syntaxcore-proxy", version.ref =
 messagehandler-paper = { module = "pl.syntaxdevteam:messageHandler-paper", version.ref = "messagehandler" }
 messagehandler-spigot = { module = "pl.syntaxdevteam:messageHandler-spigot", version.ref = "messagehandler" }
 libby-bukkit = { module = "net.byteflux:libby-bukkit", version.ref = "libby" }
-libby-velocity = { module = "net.byteflux:libby-velocity", version.ref = "libby" }
 aether-api = { module = "org.eclipse.aether:aether-api", version.ref = "aether" }
 snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }

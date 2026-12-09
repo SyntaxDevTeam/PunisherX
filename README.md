@@ -61,16 +61,14 @@ Choose the artifact for the platform where it will run:
 | --- | --- | --- |
 | Paper, Folia, Canvas and compatible forks | `PunisherX-Paper-<version>.jar` | 21+; also meet your server's requirement. |
 | Spigot | `PunisherX-Spigot-<version>.jar` | 21+; also meet your server's requirement. |
-| Velocity 4 | `PunisherX-Velocity-Bridge-<version>.jar` | 25+ |
-| BungeeCord | `PunisherX-BungeeCord-Bridge-<version>.jar` | 21+ |
 
-The server editions currently recognize Minecraft **1.20.6**, **1.21–1.21.11**, **26.1–26.3**. Native dialogs require Paper 1.21.7+. The Paper artifact also runs on Folia and Canvas. Startup, `/prx reload` and shutdown were verified on Canvas 26.2 build 994. For a proxy network, install the bridge on the proxy and PunisherX on the backend servers.
+The server editions currently recognize Minecraft **1.20.6**, **1.21–1.21.11**, **26.1–26.3**. Native dialogs require Paper 1.21.7+. The Paper artifact also runs on Folia and Canvas. Startup, `/prx reload` and shutdown were verified on Canvas 26.2 build 994. For a proxy network, install PunisherX on the backend servers and **[PunisherX Proxy Bridge](https://github.com/SyntaxDevTeam/PunisherX-Proxy-Bridge)** (Velocity 4 or BungeeCord, released separately) on the proxy.
 
 ## 🚀 Quick start
 
 1. Download the Paper/Folia or Spigot artifact matching your server and place it in `plugins/`.
 2. Start the server to generate the configuration and language files. Back up the plugin folder and database before upgrading; see the [administrator guide](docs/WIKI/EN/ADMIN-GUIDE.md).
-3. Configure `config.yml` and your database connection. For a network, configure punishment scope and the proxy bridge's database connection as described in the administrator guide.
+3. Configure `config.yml` and your database connection. For a network, configure punishment scope as described in the administrator guide, and set up the proxy with the [PunisherX Proxy Bridge wiki](https://github.com/SyntaxDevTeam/PunisherX-Proxy-Bridge/blob/main/docs/WIKI/EN/HOME.md).
 4. Grant staff the permissions they need. Start with `punisherx.cmd.panel` for panel access; individual actions require their own permissions.
 5. Run `/prx validate`, then `/prx reload` after configuration changes. Restart the server when replacing the plugin JAR.
 

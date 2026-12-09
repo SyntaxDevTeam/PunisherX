@@ -1,6 +1,6 @@
 # SyntaxDevTeam CI contract
 
-The same contract applies to CleanerX, PunisherX (including proxy bridges), GraveDiggerX, LoginCoreX and PlotsX.
+The same contract applies to CleanerX, PunisherX, PunisherX-Proxy-Bridge, GraveDiggerX, LoginCoreX and PlotsX.
 
 - Every branch push and pull request builds and verifies all distributable modules. Existing project-specific tests remain mandatory.
 - If a module version contains `SNAPSHOT` (case-insensitive), every push of that version uses channel `snapshot`. No version bump, special commit message or manually created tag is required.

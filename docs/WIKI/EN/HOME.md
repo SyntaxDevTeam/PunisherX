@@ -1,6 +1,6 @@
 # PunisherX Wiki
 
-This Wiki describes the current `main` branch. Check the [changelog](../../../CHANGELOG.md) for features in a particular release. PunisherX provides punishments, player investigations, a moderation panel and player reports on Paper/Folia and Spigot, with optional Velocity and BungeeCord bridges.
+This Wiki describes the current `main` branch. Check the [changelog](../../../CHANGELOG.md) for features in a particular release. PunisherX provides punishments, player investigations, a moderation panel and player reports on Paper/Folia and Spigot. Velocity and BungeeCord networks can add the separately released [PunisherX Proxy Bridge](https://github.com/SyntaxDevTeam/PunisherX-Proxy-Bridge).
 
 ## Start here
 
@@ -21,7 +21,7 @@ This Wiki describes the current `main` branch. Check the [changelog](../../../CH
 
 ## Platforms and installation
 
-Choose `PunisherX-Paper-<version>.jar` for Paper/Folia or `PunisherX-Spigot-<version>.jar` for Spigot. Use Java 21+ and meet your server platform's requirements. The Velocity bridge requires Java 25+, and BungeeCord Java 21+; install the bridge on the proxy in addition to backend server plugins.
+Choose `PunisherX-Paper-<version>.jar` for Paper/Folia or `PunisherX-Spigot-<version>.jar` for Spigot. Use Java 21+ and meet your server platform's requirements. On a proxy network, install PunisherX on the backends and [PunisherX Proxy Bridge](https://github.com/SyntaxDevTeam/PunisherX-Proxy-Bridge/blob/main/docs/WIKI/EN/HOME.md) on the proxy.
 
 1. Download from [Hangar](https://hangar.papermc.io/SyntaxDevTeam/PunisherX), [Modrinth](https://modrinth.com/plugin/punisherx) or [GitHub Releases](https://github.com/SyntaxDevTeam/PunisherX/releases).
 2. Place the matching JAR in `plugins/` and start the server to generate files.
