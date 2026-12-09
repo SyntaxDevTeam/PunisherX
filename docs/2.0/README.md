@@ -13,7 +13,7 @@ do użycia produkcyjnego.
 |---|---|---|
 | [STRATEGY-PL.md](STRATEGY-PL.md) | Strategiczny plan migracji i przebudowy (źródło prawdy dla zakresu, etapów i bramek jakości). Kopia dokumentu z 9.12.2026, punkt odniesienia `main` @ `ea0d966`. | obowiązujący |
 | [README.md](README.md) | Ten indeks, model gałęzi i zasady przenoszenia poprawek z 1.x. | obowiązujący |
-| `BACKPORTS.md` | Rejestr poprawek 1.x (`main`) do przeniesienia do 2.0. | planowany (P0.1c) |
+| [BACKPORTS.md](BACKPORTS.md) | Rejestr poprawek 1.x (`main`) do przeniesienia do 2.0: format wpisu, procedura przeglądu, bieżący stan. | obowiązujący |
 | `FEATURE-CATALOG.md` | Katalog funkcji 1.x: komendy, uprawnienia, kary, GUI, integracje, tożsamość, Jail — z decyzją docelową. | planowany (P0.2a–d) |
 | `PAPER-SPIGOT-DIFF.md` | Klasyfikacja różnic między edycjami Paper i Spigot (kod i zasoby). | planowany (P0.2e–f) |
 | `BRIDGE-ANALYSIS.md` | Ograniczenia PunisherX-Proxy-Bridge i jego zależność od schematu 1.x. | planowany (P0.2g) |
@@ -66,7 +66,7 @@ main  ──●── (1.x: poprawki bezpieczeństwa i krytyczne błędy)
 Gałąź 2.0 przebudowuje architekturę, więc poprawki z `main` w większości nie dają się przenieść
 mechanicznie. Zasady (§5 P0.1 strategii):
 
-1. **Każda istotna poprawka z `main` po `ea0d966` trafia do rejestru** `docs/2.0/BACKPORTS.md`: commit,
+1. **Każda istotna poprawka z `main` po `ea0d966` trafia do rejestru** [`BACKPORTS.md`](BACKPORTS.md): commit,
    opis problemu, test (istniejący lub wymagany) i status. Istotna = poprawka błędu, bezpieczeństwa,
    utraty danych lub zachowania widocznego dla użytkownika. Zmiany czysto dokumentacyjne, CI 1.x
    i podbicia wersji wpisujemy tylko wtedy, gdy dotyczą też 2.0.
@@ -82,6 +82,9 @@ mechanicznie. Zasady (§5 P0.1 strategii):
 6. Dopuszczalne jest `git cherry-pick` pojedynczego commita, gdy dotyczy plików wspólnych dla obu linii
    (np. dokumentacja, `tools/ci`) i nie wprowadza kodu 1.x do nowych modułów. Także wtedy wpis trafia
    do rejestru.
+
+7. **Rejestr jest przeglądany przy zamknięciu każdego etapu** (przed oznaczeniem PR etapu jako gotowego)
+   i przed PR `rework/2.0` → `main` — procedura w [`BACKPORTS.md`](BACKPORTS.md#procedura-przeglądu).
 
 Status wpisu w rejestrze: `do analizy` → `oczekuje (etap)` → `przeniesione (commit/PR 2.0)` albo
 `nie dotyczy (uzasadnienie)`.
