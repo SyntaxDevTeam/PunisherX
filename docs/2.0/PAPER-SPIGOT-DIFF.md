@@ -6,8 +6,8 @@ i od **błędu** — tak, żeby 2.0 nie przyjmowało żadnej edycji za automatyc
 
 | Część | Zakres | Zadanie | Stan |
 |---|---|---|---|
-| 1 | Kod Kotlin w `src/main`: 98 różniących się par i pliki bez odpowiednika | P0.2e | **ten dokument — gotowe** (§0–§7) |
-| 2 | Zasoby: tłumaczenia, `config.yml`, szablony, GUI, katalog uprawnień — klucze o różnej semantyce | P0.2f | planowane |
+| 1 | Kod Kotlin w `src/main`: 98 różniących się par i pliki bez odpowiednika | P0.2e | **gotowe** (§0–§7) |
+| 2 | Zasoby: tłumaczenia, `config.yml`, szablony, GUI, katalog uprawnień — klucze o różnej semantyce | P0.2f | **gotowe** (§8–§14) |
 
 Dokument uzupełnia [FEATURE-CATALOG.md](FEATURE-CATALOG.md): identyfikatory pozycji katalogu (np. `DL-01`, `IP-02`,
 `TZ-08`) i ustaleń (`U-n`) odnoszą się do niego, a nowe ustalenia kontynuują jego numerację (U-59…). Numery
@@ -220,9 +220,9 @@ Pary z samymi importami oznaczono wyłącznie wzorcem W-1, także gdy importowan
 |---|---|---|---|
 | Paper | `java/.../loader/SyntaxLoader.java`, `resources/paper-libraries.yml` | Ładowanie bibliotek przez `PluginLoader` Paper. | KF-07; techniczna (I.6) |
 | Spigot | `java/.../inits/loader/LibraryLoader.java`, `SpigotBootstrapPreloader.java`, `SpigotPluginBootstrap.java`, `resources/spigot-libraries.yml` | Własne pobieranie i ładowanie bibliotek przed `onEnable` (stąd `lateinit` w `PunisherX.kt`, PS-093). | KF-07; techniczna (IV.7) |
-| Paper | `resources/paper-plugin.yml` | Deskryptor Paper (sekcja `commands:` nieużywana, §1 katalogu). | P0.2f |
-| Spigot | `resources/plugin.yml` | Deskryptor Spigot (komendy z uprawnieniami i aliasami). | P0.2f |
-| Paper | `catalog/permission-catalog.yml` | Katalog uprawnień publikowany przez CI. | P0.2f |
+| Paper | `resources/paper-plugin.yml` | Deskryptor Paper (sekcja `commands:` nieużywana, §1 katalogu). | §12 (ZD-01…ZD-06) |
+| Spigot | `resources/plugin.yml` | Deskryptor Spigot (komendy z uprawnieniami i aliasami). | §12 (ZD-01…ZD-06) |
+| Paper | `catalog/permission-catalog.yml` | Katalog uprawnień publikowany przez CI. | §12 (ZD-03), U-69 |
 
 ### 4.3. Zestaw źródeł `paperModern` (tylko Paper)
 
@@ -300,3 +300,162 @@ Do zapisania w `DECISIONS.md` (P0.4) jako decyzje zatwierdzone przez agenta:
 45. **Parzystość jako test, nie konwencja.** Zachowania wspólne sprawdzają kontrakty uruchamiane dla każdej
     platformy (rozwinięcie `tests/server/kotlin` i `PlatformParityTest`); różnice dopuszczalne tylko jako
     pozycje katalogu możliwości (decyzja 43).
+
+---
+
+# Część 2 — zasoby (P0.2f)
+
+## 8. Zasoby: punkt odniesienia i metoda
+
+- Zakres: `src/main/resources` obu edycji (konfiguracja, tłumaczenia, szablony kar, konfiguracja panelu
+  DscBridgeAPI, deskryptory pluginu, listy bibliotek) oraz `punisherx-paper/src/main/catalog/permission-catalog.yml`.
+  GUI nie ma własnych plików zasobów — układ i napisy są w kodzie (§3, L-03 katalogu) i w sekcjach `gui*`
+  plików języka (§11).
+- Porównanie plików: `diff -rq` obu katalogów `resources`. Porównanie treści YAML: skrypt spłaszczający plik do
+  par „ścieżka-liść → wartość” (`yaml.safe_load`, PyYAML 6.0.2) i porównujący zbiory kluczy oraz wartości.
+  Różnice samych komentarzy i kolejności nie zmieniają zbioru par — opisano je osobno, bo trafiają do plików
+  użytkowników przy pierwszym starcie i przy aktualizacji konfiguracji (KF-02).
+- Semantyka kluczy: (a) klucze `config.yml` czytane w kodzie — wyszukanie literałów ścieżek w wywołaniach
+  `getString/getInt/getBoolean/getLong/getDouble/getStringList/getConfigurationSection/contains/set/…`
+  w `src/*/kotlin` każdej edycji, z ręcznym sprawdzeniem ścieżek składanych dynamicznie (`"aliases.$it"`,
+  `"actions.$actionKey"`); (b) klucze komunikatów — literały kategorii i klucza w wywołaniach
+  `messageHandler.*` (łącznie z zestawem `paperModern`), porównane z plikami `messages_en.yml`; wywołania
+  z kluczem zmiennym (43 w Paper, 27 w Spigot) sprawdzono ręcznie tylko dla kluczy różniących edycje.
+- Skutek brakującego klucza potwierdzono tymczasowym testem-sondą w `punisherx-paper` (prawdziwy
+  `MessageHandler` przez `TestMessages`, plik EN jako zasób domyślny): brakujący klucz renderuje się jako
+  tekst `Message not found!`. Sondę usunięto przed commitem.
+- Uprawnienia: porównanie sekcji `permissions` deskryptorów (`default`, `description`, `children`) i zbiorów
+  węzłów `"punisherx.…"` występujących jako literały w kodzie każdej edycji.
+
+## 9. Przegląd plików zasobów
+
+| ID | Plik | Paper / Spigot | Wynik porównania | Klasa | Gdzie |
+|---|---|---|---|---|---|
+| ZS-01 | `config.yml` | 378 / 371 wierszy | **Ten sam zbiór 125 kluczy-liści i te same wartości domyślne** (ta sama `config-version`). Różnią się komentarze (opis dialogów, `essx`: „EssentialsF” vs „FoliEssentials”) i kolejność sekcji (`name-formatting`, `privacy` na końcu pliku w Spigot). Różna jest semantyka części kluczy — §10. | T + F | §10 |
+| ZS-02 | `config_V104.yml`, `config_V141.yml` | identyczne | Szablony historycznych wersji dla migracji `ConfigManager` (KF-02). | — | KF-02 |
+| ZS-03 | `punish-templates.yml` | identyczne | Szablony `/punish` (§11 katalogu). | — | T-01…T-06 |
+| ZS-04 | `DBAPI_config.yml` | 1 wiersz różnicy | Stopka embedu: `PunisherX • Paper` / `PunisherX • Spigot` — kosmetyczne oznaczenie platformy (por. PS-046). | T | I-04 |
+| ZS-05 | `lang/messages_<kod>.yml` (12 języków) | wszystkie pary różne | Zbiory kluczy różnią się o 1–7 kluczy na język; wartości wspólnych kluczy identyczne poza jedną (PL). Klucze używane w kodzie a brakujące w plikach — w obu edycjach. | T + F + B-P + B-S | §11 |
+| ZS-06 | `paper-plugin.yml` / `plugin.yml` | tylko w jednej edycji | Te same 90 uprawnień (te same `default`, jeden opis różny); różne sekcje komend, aliasów i zależności. | T + F | §12 |
+| ZS-07 | `paper-libraries.yml` / `spigot-libraries.yml` | tylko w jednej edycji | Te same biblioteki bazowe, bazy danych i GeoIP; Spigot dodatkowo `adventure-platform-*`, serializery Adventure i `net.kyori:option` (Adventure nie jest częścią Spigota), jawne `faststats core`/`config` (loader Spigota nie rozwiązuje zależności przechodnich) i własną kolejność ładowania (Kotlin pierwszy, SyntaxCore po MessageHandler); Paper dodaje repozytoria `paper`/`central-mirror` i korzysta z `MavenLibraryResolver`, Spigot — z `addMavenCentral()` loadera. `messageHandler-paper` vs `messageHandler-spigot`. | T | §12, KF-07 |
+| ZS-08 | `catalog/permission-catalog.yml` | tylko Paper | Metadane generatora ról (kategorie, opisy PL, `replaces`); walidacja `generatePermissionCatalog` w `check` obejmuje wyłącznie deskryptor i kod Paper. | T (ryzyko B-S) | §12, U-69 |
+
+Wniosek: poza tłumaczeniami i deskryptorami zasoby obu edycji są **treściowo zgodne** — konfiguracja
+i szablony kar są wymienne między platformami (komentarz w Spigot: „Kept here so Paper and Spigot configurations
+remain interchangeable”). To właściwość do zachowania w 2.0 (decyzja 46). Rozjazdy dotyczą znaczenia kluczy,
+nie ich obecności.
+
+## 10. `config.yml`: te same klucze, różna semantyka
+
+Klucze obecne w obu szablonach, które jedna z edycji czyta inaczej albo wcale.
+
+| ID | Klucz | Paper | Spigot | Klasa | Docelowo w 2.0 |
+|---|---|---|---|---|---|
+| ZK-01 | `aliases.*` (16 kluczy) | Rejestruje aliasy komend z konfiguracji (A-01…A-13); te same wartości rozpoznają komendy kar w akcjach automatycznych (`PunishmentActionExecutor.isPunishmentCommand`). | Aliasy są **stałe** w `plugin.yml`; klucze czytane **tylko** przez `isPunishmentCommand`. Zmiana np. `aliases.ban` na `b` nie tworzy `/b`, a jednocześnie `bx` przestaje być rozpoznawany jako komenda kary w akcjach (bez dopisania `--mark`). | F (+ B-S w akcjach) | jeden mechanizm aliasów na wszystkich platformach (decyzja 2); kary następcze przez core, nie przez tekst komend (decyzja 14), więc aliasy służą wyłącznie rejestracji |
+| ZK-02 | `dialogs.use-change-reason`, `dialogs.use-list-views`, `dialogs.list-page-size` | Włączają dialogi DL-01, DL-02 na Paper ≥ 1.21.7. | Nieczytane; komentarz szablonu Spigota mówi o tym tylko dla `use-change-reason` i sekcji raportów. | F | jeden klucz wyboru widoku z fallbackiem (decyzja 19); ustawienia bez skutku na danej platformie zgłaszane raz przy wczytaniu (decyzja 46) |
+| ZK-03 | `reports.use-dialogs`, `reports.admin-use-dialogs` | Przy `player-interface`/`admin-interface` = `AUTO` decydują o dialogach DL-03, DL-04. | Nieczytane. | F | jak ZK-02 |
+| ZK-04 | `reports.player-interface`, `reports.admin-interface` (`AUTO`, `GUI`, `DIALOG`, `BOOK`) | Wszystkie wartości; `DIALOG` bez obsługi dialogów → GUI, przy błędzie otwarcia dialogu → GUI z ostrzeżeniem w logu. | `BOOK` → książka, każda inna wartość → GUI (zgodnie z komentarzem szablonu „Spigot uses GUI when DIALOG is selected”). | F | wartości i fallback opisane katalogiem możliwości (decyzja 43) |
+| ZK-05 | `jail.location.*`, `unjail.unjail_location.*` | Czyta `world_key` (klucz wymiaru) i `world` (nazwa); `/setjail`, `/setunjail` zapisują oba. | Czyta i zapisuje tylko `world`. Plik zapisany przez Paper działa w Spigot (nazwa), odwrotnie też (Paper wraca do nazwy). | T (konsekwencja U-60) | klucz + nazwa, migracja obu wariantów (decyzja 44) |
+| ZK-06 | `language` | Kody z komentarza: `EN, PL, NL, ES, FR, DE, RU, UK, IT, PT, AR`; plik ukraiński to `messages_ua.yml`, `KO` niewymieniony (U-40). | jak Paper | — (wspólne) | jeden rejestr języków z kodami zgodnymi z plikami (IV.5) |
+
+Klucze **czytane w kodzie obu edycji, ale nieobecne w szablonie** (opcje ukryte; walidacja KF-03 i dokumentacja
+ich nie znają): `database.sql.jdbc-url` (nadpisanie adresu JDBC), `bridge.watchdog_period_ticks` (okres
+`OnlinePunishmentWatcher`), `fallback-language` (język zapasowy przy `language: auto`). Klucze **formatów
+historycznych** przenoszone przez migrację `ConfigManager` (KF-02): `warn.actions` → `actions.warn.count`,
+`spawn.*` → `unjail.*`, `mute_cmd`/`mute_pm`. Dwa z nich są także używane w trakcie działania:
+`PunishmentActionExecutor` czyta `warn.actions` obok `actions.warn.count`, a `JailUtils` czyta
+`spawn.release_sources`, `spawn.release_priority`, `spawn.use_external_set.*` i `spawn.location` (zapasowe
+miejsce zwolnienia), zaś `/setunjail` i `ConfigGUI` **zapisują** lokalizację podwójnie — w `unjail.unjail_location`
+i w `spawn.location` („legacy keys for backwards compatibility”). Obie grupy są w obu edycjach takie same — U-68.
+
+## 11. Pliki języka
+
+### 11.1. Liczby kluczy-liści
+
+| Język | Paper | Spigot | Tylko Paper | Tylko Spigot | Inne wartości wspólnych kluczy |
+|---|---:|---:|---|---|---|
+| EN | 380 | 380 | `error.max_time` | `reports.already-reported` | 0 |
+| PL | 386 | 379 | `error.max_time`, 6 × `change-reason.dialog_*` | — | 1 (`command-help.navigation`: cudzysłów `"` vs `'` w znaczniku `click` — oba poprawne w MiniMessage) |
+| KO | 387 | 380 | `error.max_time`, 6 × `change-reason.dialog_*` | — | 0 |
+| AR | 379 | 378 | `error.max_time` | — | 0 |
+| DE, ES, FR, IT, PT, UA | 352 | 351 | `error.max_time` | — | 0 |
+| RU | 349 | 348 | `error.max_time` | — | 0 |
+| NL | 348 | 347 | `error.max_time` | — | 0 |
+
+Braki wobec EN (28–34 klucze w DE…NL) opisuje L-01/U-40 katalogu; tu istotne jest, że różnice **między
+edycjami** sprowadzają się do trzech grup:
+
+| ID | Różnica | Znaczenie | Klasa | Docelowo w 2.0 |
+|---|---|---|---|---|
+| ZL-01 | `error.max_time` tylko w plikach Paper | Komunikat przekroczenia limitu `punisherx.max.*`; Spigot limitów nie egzekwuje (U-6), więc brak klucza jest spójny z brakiem funkcji. | B-S (wtórny wobec U-6) | limity w core dla wszystkich platform; jeden zestaw plików (decyzja 46) |
+| ZL-02 | `change-reason.dialog_*` (6) tylko w Paper PL i KO | Teksty dialogu zmiany powodu (DL-02). **Brak w EN i 9 pozostałych językach** — dialog domyślnie włączony na Paper ≥ 1.21.7 pokazuje `Message not found!` zamiast tytułu, etykiet i przycisków (U-66). | B-P | test kompletności kluczy wobec kodu i EN (decyzja 47) |
+| ZL-03 | `reports.already-reported` tylko w Spigot EN | Pozostałość: kod obu edycji używa `reports.already-reported-target`; klucz nieużywany. | T (martwy tekst) | usunięty; test kluczy nieużywanych (decyzja 47) |
+
+Pliki Spigota zawierają też teksty funkcji, których Spigot nie ma: 12 kluczy dialogów zgłoszeń w sekcji
+`reports` (`dialog-*`, `no-targets`, `invalid-form`) — w kodzie Spigota nie są używane. W 2.0 to nie błąd, tylko
+konsekwencja jednego zestawu plików: klucz istnieje, platforma bez dialogów go nie wyświetla (decyzja 46).
+
+### 11.2. Klucze używane w kodzie, nieobecne w plikach (obie edycje)
+
+Pięć kluczy z literałów w kodzie **obu** edycji nie występuje w `messages_en.yml` (ani w większości języków);
+użytkownik dostaje `Message not found!` (potwierdzone sondą dla EN i PL):
+
+| Klucz w kodzie | Gdzie i kiedy | Obecny w plikach | Uwagi |
+|---|---|---|---|
+| `banip.not_found` | `/banip <gracz>` i szablon `/punish` z BANIP, gdy gracz nie ma zapisanego adresu IP (`BanIpCommand`, `PunishCommand`) | nigdzie | |
+| `error.invalid_radius` | `/setjail <promień>` z promieniem niebędącym liczbą > 0 (`SetjailCommand`) | nigdzie | Tekst istnieje pod `setjail.invalid_radius` — błędna kategoria w kodzie. |
+| `error.not_a_player` | `/panel` z konsoli (`PanelCommand`) | nigdzie | Inne komendy używają `error.console`. |
+| `history.no_permission` | `/history` innego gracza bez uprawnienia (`HistoryCommand`) | nigdzie | Inne komendy używają `error.no_permission`. |
+| `change-reason.invalid_reason` | `/change-reason` z pustym powodem (`ChangeReasonCommand`) | tylko PL i KO | |
+
+Dodatkowo Paper używa `banlist.usage` i `setunjail.usage` w opisach komend (`CommandManager`) — klucze są
+we wszystkich plikach obu edycji, Spigot bierze opisy z `plugin.yml`.
+
+## 12. Deskryptory, uprawnienia i katalog uprawnień
+
+| ID | Element | Paper (`paper-plugin.yml`) | Spigot (`plugin.yml`) | Klasa | Docelowo w 2.0 |
+|---|---|---|---|---|---|
+| ZD-01 | Uprawnienia | 90 węzłów | te same 90 węzłów, te same `default` i `children`; różni się jeden opis (`punisherx.cmd.unmark`) | T | jedna definicja uprawnień, deskryptory generowane (decyzje 1, 3) |
+| ZD-02 | Węzły w kodzie | 73 literały `punisherx.…` | te same 73; w obu każdy literał jest zadeklarowany albo jest starym węzłem z `replaces` katalogu, poza wzorcem `punisherx.*` | — | jak ZD-01 |
+| ZD-03 | Walidacja katalogu | `generatePermissionCatalog` (w `check`) pilnuje zgodności deskryptor ↔ katalog ↔ kod | brak — zgodność Spigota z katalogiem jest dziś przypadkowa (U-69) | T (ryzyko B-S) | walidacja dla każdej platformy z jednej definicji (decyzja 48) |
+| ZD-04 | Komendy i aliasy | Sekcja `commands:` (25 komend, alias tylko `prx`) nieużywana — rejestracja w kodzie (§1 katalogu) | 28 komend z aliasami i uprawnieniami (także `cache`, `prx`, `unmark`) | F | A-01…A-13, decyzje 1–2 katalogu |
+| ZD-05 | Zależności | `dependencies.server` (10 opcjonalnych, `load: BEFORE`, DiscordSRV z `join-classpath`); dodatkowo `softdepend: [Folia]` | `softdepend` z tymi samymi 10 pluginami | T | deskryptory generowane z jednej listy integracji (IV.6) |
+| ZD-06 | Pola dodatkowe | `localization` (5 języków: en_US, pl_PL, fr_FR, es_ES, de_DE — niezgodne z 12 plikami), `features.debug`, `support`, `has-open-classloader`, `folia-supported`, `loader` | — | T | w deskryptorze tylko pola rozumiane przez platformę; lista języków z rejestru języków (U-69) |
+
+## 13. Ustalenia (zasoby)
+
+| ID | Waga | Ustalenie | Dowód | Wymaganie 2.0 |
+|---|---|---|---|---|
+| U-65 | niska | Pięć kluczy komunikatów używanych w kodzie obu edycji nie istnieje w plikach języka (`banip.not_found`, `error.invalid_radius`, `error.not_a_player`, `history.no_permission`; `change-reason.invalid_reason` tylko PL/KO) — użytkownik widzi `Message not found!` przy BANIP gracza bez znanego IP, błędnym promieniu `/setjail`, `/panel` z konsoli, `/history` bez uprawnienia i pustym powodzie `/change-reason`. | skrypt kluczy (§8), sonda `MessageHandler` | Klucze komunikatów jako stałe/typy (I.2) z testem istnienia w EN (decyzja 47). |
+| U-66 | średnia | Paper: dialog zmiany powodu (DL-02, `dialogs.use-change-reason: true` domyślnie, Paper ≥ 1.21.7) korzysta z sześciu kluczy `change-reason.dialog_*`, które istnieją tylko w PL i KO. W EN i 9 pozostałych językach tytuł, opis, etykiety pól i przyciski dialogu to `Message not found!`. Testy (`LanguageResourceIntegrityTest`) sprawdzają składnię i typy wartości, nie obecność kluczy używanych w kodzie. | skrypt kluczy (§8) z `paperModern`, sonda `MessageHandler` (EN) | Test kompletności wobec kodu i EN w buildzie; brak kluczy istniejących tylko w części języków (decyzja 47, IV.4). |
+| U-67 | niska | Martwe i niespójne teksty: `reports.already-reported` tylko w Spigot EN (nieużywany), `jail.jail_info_message` tylko w NL (obie edycje, brak w EN); komentarz `config.yml` z kodem `UK` dla pliku `ua` i bez `KO` (U-40). | skrypt kluczy | Test kluczy nieużywanych i nadmiarowych; jeden rejestr języków (decyzja 47). |
+| U-68 | niska | Opcje ukryte (`database.sql.jdbc-url`, `bridge.watchdog_period_ticks`, `fallback-language`) czytane w kodzie, nieobecne w szablonie `config.yml` — walidacja przed startem (KF-03) i dokumentacja ich nie obejmują; klucze formatów historycznych (`warn.actions`, `spawn.*`) wciąż odczytywane w trakcie działania obok nowego formatu, a `spawn.location` jest nadal zapisywane przy każdym `/setunjail`. | grep ścieżek w obu edycjach (§10) | Każdy obsługiwany klucz w szablonie z komentarzem i walidacją; formaty historyczne tylko w narzędziu migracji (decyzja 49). |
+| U-69 | niska | Spigot: deskryptor `plugin.yml` nie jest objęty walidacją katalogu uprawnień — dziś zgodny (90/90 węzłów, te same `default`), ale bez zabezpieczenia przed rozjazdem. Paper: `paper-plugin.yml` zawiera pola, których schemat deskryptora Paper nie opisuje (`softdepend`, `localization`, `features`, `support`) — analiza wg dokumentacji Paper, bez wpływu na działanie; `localization` wymienia 5 z 12 języków. | porównanie deskryptorów (§8), `punisherx-paper/build.gradle.kts` | Deskryptory obu platform generowane z jednej definicji z walidacją katalogu (decyzja 48). |
+
+## 14. Podsumowanie decyzji (zasoby) dla P0.4
+
+Kontynuacja listy decyzji do `DECISIONS.md`:
+
+46. **Jeden zestaw zasobów dla wszystkich platform.** Szablon `config.yml`, pliki języka i `punish-templates.yml`
+    są jednym zasobem wspólnym (moduł common/core); adapter dokłada tylko zasoby właściwe platformie (deskryptor,
+    lista bibliotek). Ustawienia funkcji niedostępnych na danej platformie zostają w pliku (konfiguracja
+    przenośna między platformami, jak w 1.x), a adapter przy wczytaniu zgłasza raz, informacyjnie, które
+    ustawienia nie mają skutku (np. dialogi na Spigocie) — na podstawie katalogu możliwości (decyzja 43).
+    Alternatywa „osobne szablony per platforma” odrzucona: to źródło dzisiejszych rozjazdów (ZL-01…ZL-03)
+    i utrudnia przeniesienie serwera ze Spigota na Paper.
+47. **Klucze komunikatów sprawdzane w buildzie.** Klucze komunikatów są stałymi w kodzie (I.2), a test
+    weryfikuje, że każdy klucz używany w kodzie istnieje w EN (EN = źródło kluczy), że w plikach nie ma kluczy
+    nieużywanych ani spoza EN oraz raportuje braki w pozostałych językach (rozszerzenie decyzji 31).
+    Dynamiczne składanie kluczy tylko z jawnie wyliczonego zbioru (np. typ kary), objętego tym samym testem.
+    Alternatywa „tylko test kompletności tłumaczeń wobec EN” odrzucona — nie wykryłaby U-65 ani U-66
+    (brakuje kluczy także w EN).
+48. **Deskryptory i katalog uprawnień z jednej definicji.** Deskryptory wszystkich platform (uprawnienia,
+    komendy, aliasy domyślne, zależności opcjonalne) są generowane w buildzie z jednej definicji komend
+    i uprawnień (decyzje 1, 3), a walidacja katalogu uprawnień obejmuje każdą platformę. Listy bibliotek: jedna
+    lista wspólna + dodatki adaptera (Spigot: Adventure platform, zgodnie z oceną w IV.7, decyzja 41).
+49. **Brak opcji ukrytych i odczytów formatów historycznych w trakcie działania.** Każdy klucz obsługiwany przez
+    2.0 jest w szablonie z komentarzem i walidacją; dotychczasowe opcje ukryte (`database.sql.jdbc-url`,
+    `bridge.watchdog_period_ticks`, `fallback-language`) przechodzą do szablonu albo są wycofane w IV.5.
+    Formaty historyczne (`warn.actions`, `spawn.*`, `mute_cmd`/`mute_pm`, `actions.mute`) czyta wyłącznie
+    narzędzie migracji (VII.1). Alternatywa „pozostawić opcje eksperckie poza szablonem” odrzucona — nie
+    podlegałyby walidacji (KF-03) ani dokumentacji.
