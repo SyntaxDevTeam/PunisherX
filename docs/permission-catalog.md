@@ -8,12 +8,15 @@ PunisherX nie zależy od generatora ani od FoundationX; katalog to tylko plik z 
 
 ## Skąd się bierze
 
-Nic nie jest zapisane dwa razy:
+Jedyne źródło uprawnień to deskryptory pluginu; nic nie jest zapisane dwa razy:
 
 | Źródło | Co daje |
 |--------|---------|
-| `punisherx-paper/src/main/resources/paper-plugin.yml` | lista uprawnień, `default`, opis angielski |
-| `punisherx-paper/src/main/catalog/permission-catalog.yml` | kategoria, opis polski, stare nazwy (`replaces`), `since`, gotowe role (szablony) |
+| `punisherx-paper/src/main/resources/paper-plugin.yml` i `punisherx-spigot/src/main/resources/plugin.yml` | lista uprawnień, `default`, opis angielski; oba pliki muszą deklarować to samo |
+| `punisherx-paper/src/main/catalog/permission-catalog.yml` | kategoria, opis polski, stare nazwy (`replaces`), `since`, gotowe role (szablony), wzorce (`patterns`) |
+
+Wzorzec `punisherx.max.<type>.<time>` (limit czasu kar) nie może być w deskryptorze, bo kod
+składa go w locie; `patterns` rozwija go w katalogu do konkretnych węzłów (`punisherx.max.ban.7d`…).
 
 Uprawnienia z gwiazdką (`punisherx.cmd.*`) nie trafiają do katalogu jako osobne pozycje;
 generator i LuckPerms traktują je jako wildcardy.
@@ -22,12 +25,15 @@ generator i LuckPerms traktują je jako wildcardy.
 
 `generatePermissionCatalog` przerywa build i wypisuje wszystkie problemy naraz, gdy:
 
+- `paper-plugin.yml` i `plugin.yml` Spigota deklarują różne uprawnienia albo różne `default`;
 - uprawnienie z `paper-plugin.yml` nie ma kategorii albo polskiego opisu;
 - `permission-catalog.yml` opisuje uprawnienie, którego `paper-plugin.yml` nie deklaruje;
 - **kod sprawdza węzeł `"punisherx.…"`, którego `paper-plugin.yml` nie deklaruje i który nie jest
   starą nazwą z `replaces`** – serwer nie zarejestrowałby takiego uprawnienia (brak `default`,
   opisu i podpowiedzi w LuckPerms). Wyjątki, które nie są uprawnieniami, można wpisać do
   `ignoreSourceNodes`;
+- kod składa węzeł w locie (`"punisherx.max.$type"`, `"punisherx.x." + y`), a żaden wzorzec
+  z `patterns` go nie opisuje;
 - szablon roli wskazuje nieznane uprawnienie albo nieznaną rolę.
 
 ## Dodanie lub zmiana uprawnienia
@@ -55,6 +61,6 @@ Format: schema 2, opis w miniPORTAL `docs/ROLE_GENERATOR.md` (sekcja 3.1).
 
 ## Wtyczka Gradle
 
-`build-logic/` zawiera `pl.syntaxdevteam.permission-catalog` bez kodu specyficznego dla
-PunisherX. Gdy drugi plugin SyntaxDevTeam przejdzie na katalog, wtyczkę warto opublikować w
-Nexusie SDT i używać przez `id(...) version ...` zamiast kopii.
+`pl.syntaxdevteam.permission-catalog` jest wspólna dla pluginów SyntaxDevTeam: repozytorium
+SyntaxDevTeam/sdt-gradle-plugins, publikowana w Nexusie SDT (`maven-releases`). Wersja w
+`gradle/libs.versions.toml` (`permission-catalog`).

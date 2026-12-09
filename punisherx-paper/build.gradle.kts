@@ -22,12 +22,12 @@ plugins {
 group = "pl.syntaxdevteam.punisher"
 
 // Permission catalog for the role generator on SyntaxDevTeam.pl (docs/permission-catalog.md).
+// paper-plugin.yml and the Spigot plugin.yml are the one source of permissions and must agree.
 permissionCatalog {
     pluginName.set("PunisherX")
     namespace.set("punisherx")
-    descriptor.set(file("src/main/resources/paper-plugin.yml"))
-    metadata.set(file("src/main/catalog/permission-catalog.yml"))
-    sources.from("src/main/kotlin")
+    descriptors.from("src/main/resources/paper-plugin.yml", "../punisherx-spigot/src/main/resources/plugin.yml")
+    sources.from("src/main/kotlin", "../punisherx-spigot/src/main/kotlin")
 }
 description = "Advanced punishment system for Minecraft servers with commands like warn, mute, jail, ban, kick and more."
 

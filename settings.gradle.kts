@@ -1,5 +1,4 @@
 pluginManagement {
-    includeBuild("build-logic")
     repositories {
         // Twoje repozytoria z pluginami:
         maven("https://nexus.syntaxdevteam.pl/repository/maven-releases/")

@@ -218,6 +218,18 @@ permissions:
     category: admin
     pl: Daje dostęp do wszystkich komend PunisherX.
 
+# Permissions the code builds at run time (PunishmentCommandUtils.exceedsMaxTime). The generator
+# offers these concrete nodes; any other duration (e.g. punisherx.max.ban.2w) works on the server too.
+patterns:
+  punisherx.max.<type>.<time>:
+    category: punish
+    pl: "Limit czasu kary <type>: najwyżej <time>, bez kar permanentnych (przy kilku limitach liczy się najdłuższy)."
+    en: "Caps <type> at <time> and forbids permanent ones (with several caps the longest counts)."
+    default: op
+    values:
+      type: [ban, banip, jail, mute, warn]
+      time: [1h, 6h, 1d, 3d, 7d, 14d, 30d]
+
 # Ready roles the generator starts with. Entries as in the generator: node, -node, prefix.*.
 templates:
   - name: helper

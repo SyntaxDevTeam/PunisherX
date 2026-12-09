@@ -5,6 +5,7 @@ dokka = "2.3.0"
 hangar = "0.1.4"
 run-paper-plugin = "3.1.0"
 plugindeployer = "1.0.6-R0.2-SNAPSHOT"
+permission-catalog = "1.0.0"
 
 paper-api = "1.20.6-R0.1-SNAPSHOT"
 paper-modern-api = "1.21.11-R0.1-SNAPSHOT"
@@ -124,3 +125,4 @@ dokka-javadoc = { id = "org.jetbrains.dokka-javadoc", version.ref = "dokka" }
 hangar = { id = "io.papermc.hangar-publish-plugin", version.ref = "hangar" }
 run-paper = { id = "xyz.jpenilla.run-paper", version.ref = "run-paper-plugin" }
 plugindeployer = { id = "pl.syntaxdevteam.plugindeployer", version.ref = "plugindeployer" }
+permission-catalog = { id = "pl.syntaxdevteam.permission-catalog", version.ref = "permission-catalog" }
