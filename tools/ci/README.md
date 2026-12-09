@@ -24,6 +24,10 @@ This is the first SyntaxLab lifecycle/compatibility gate. It complements, rather
 
 Runtime failures, unavailable distributions, missing probes, timeouts, classloader errors and unclean shutdowns block publication. Logs and JSON reports are uploaded even on failure. Local tests: `python3 -m unittest discover -s tools/ci -p 'test_*.py' -v`.
 
+## Permission catalog
+
+A product may set `permission_catalog` in `products.json` (the file written by the Gradle task `generatePermissionCatalog`, plugin `pl.syntaxdevteam.permission-catalog`). `stage` copies it from the tested build into the product's `dist` directory, requires schema 1 or 2 and the same `version` as the JAR, and records its SHA-256; only one product per portal project may carry a catalog. `publish` sends it after the JAR to `/api/v2/builds/ci/{project}/permissions` with the same token, after rechecking the hash. The catalog feeds the role generator on SyntaxDevTeam.pl. PunisherX: `docs/permission-catalog.md`.
+
 ## Publication
 
 Publication waits for the entire snapshot matrix (if present) and every existing verification step. It downloads the staged candidates and rechecks their hashes; there is no rebuild between runtime testing and upload. Build Explorer continues to use `BUILD_CI_TOKEN` and `/api/v2/builds/ci/{project}`.
