@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.hangar) apply false
     alias(libs.plugins.run.paper) apply false
     alias(libs.plugins.plugindeployer) apply false
+    alias(libs.plugins.permission.catalog) apply false
 }
 
 group = "pl.syntaxdevteam.punisher"

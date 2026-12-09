@@ -1,6 +1,7 @@
 package pl.syntaxdevteam.punisher
 
 import org.bukkit.Bukkit
+import pl.syntaxdevteam.core.permission.RoleBundles
 import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.event.HandlerList
 import org.bukkit.event.Listener
@@ -118,6 +119,9 @@ class PunisherX : SpigotPluginBootstrap(), Listener {
         }
     }
 
+    /** roles.yml roles as punisherx.role.<role> (SyntaxCore role bundles); null while disabled. */
+    private var roleBundles: RoleBundles? = null
+
     override fun onEnable() {
         check(::bookManager.isInitialized && ::localPlayerSkins.isInitialized) { "Spigot runtime libraries were not initialized" }
         SyntaxCore.registerUpdateSources(
@@ -146,6 +150,7 @@ class PunisherX : SpigotPluginBootstrap(), Listener {
         }
 
         initializePlugin()
+        roleBundles = RoleBundles(this, "punisherx").also { it.start() }
         versionChecker.checkAndLog()
         fastStatsBridge.ready()
     }
@@ -168,9 +173,12 @@ class PunisherX : SpigotPluginBootstrap(), Listener {
             )
         }
         reloadMyConfig()
+        roleBundles?.reload()
     }
 
     override fun onDisable() {
+        roleBundles?.close()
+        roleBundles = null
         identityDirectory = null
         if (::databaseHandler.isInitialized) server.onlinePlayers.forEach {
             databaseHandler.updateJailClock(it.uniqueId.toString(), pause = true)

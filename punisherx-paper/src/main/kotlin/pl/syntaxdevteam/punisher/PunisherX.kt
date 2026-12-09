@@ -1,6 +1,7 @@
 package pl.syntaxdevteam.punisher
 
 import org.bukkit.Bukkit
+import pl.syntaxdevteam.core.permission.RoleBundles
 import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.event.HandlerList
 import org.bukkit.event.Listener
@@ -107,6 +108,9 @@ class PunisherX : JavaPlugin(), Listener {
     lateinit var discordBridge: DiscordBridge
     val reportService: ReportService by lazy(LazyThreadSafetyMode.NONE) { ReportService(this) }
 
+    /** roles.yml roles as punisherx.role.<role> (SyntaxCore role bundles); null while disabled. */
+    private var roleBundles: RoleBundles? = null
+
     override fun onEnable() {
         SyntaxCore.registerUpdateSources(
             GitHubSource("SyntaxDevTeam/PunisherX"),
@@ -140,6 +144,7 @@ class PunisherX : JavaPlugin(), Listener {
             this,
             ServicePriority.Normal,
         )
+        roleBundles = RoleBundles(this, "punisherx").also { it.start() }
         versionChecker.checkAndLog()
         fastStatsBridge.ready()
     }
@@ -165,9 +170,12 @@ class PunisherX : JavaPlugin(), Listener {
             )
         }
         reloadMyConfig()
+        roleBundles?.reload()
     }
 
     override fun onDisable() {
+        roleBundles?.close()
+        roleBundles = null
         identityDirectory = null
         if (::databaseHandler.isInitialized) server.onlinePlayers.forEach {
             databaseHandler.updateJailClock(it.uniqueId.toString(), pause = true)
