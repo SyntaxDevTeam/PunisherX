@@ -6,8 +6,8 @@ wskazuje stan w edycji Paper, Spigot i w PunisherX-Proxy-Bridge, istniejące tes
 
 | Część | Zakres | Zadanie | Stan |
 |---|---|---|---|
-| 1 | Komendy, aliasy, uprawnienia, flagi | P0.2a | **ten dokument — gotowe** |
-| 2 | Kary, szablony `/punish`, eskalacja, undo, mark, antycheat, notatki, raporty | P0.2b | planowane |
+| 1 | Komendy, aliasy, uprawnienia, flagi | P0.2a | **ten dokument — gotowe** (§1–§7) |
+| 2 | Kary, szablony `/punish`, eskalacja, undo, mark, antycheat, notatki, raporty | P0.2b | **ten dokument — gotowe** (§8–§18) |
 | 3 | GUI, książki, dialogi Paper, integracje, konfiguracje, języki, backup, reload, metryki, API | P0.2c | planowane |
 | 4 | Tożsamość, ograniczenia IP, Jail | P0.2d | planowane |
 
@@ -62,7 +62,7 @@ w komendzie; „Węzeł Spigot” to `permission` z `plugin.yml`, jeśli różny
 |---|---|---|---|---|---|---|---|---|---|---|
 | C-01 | `/ban` | `<gracz> (czas) <powód> [--force] [--silent] [--mark[=nazwa]]` | `punisherx.cmd.ban` | tak | tak | — (egzekwuje bany z bazy) | K (trwały/permanentny ban, marki, błąd zapisu), P `UnconfirmedIdentityCommandTest`, P+S `SilentConfirmationTest` | Spigot nie ma limitów `punisherx.max.*` (U-6). Ochrona celu tylko dla graczy online (U-8). | zachować; poprawić U-6, U-8 | tak |
 | C-02 | `/banip` | `<ip\|gracz\|uuid> (czas) <powód> [flagi kar]` | `punisherx.cmd.banip` | tak | tak | — (egzekwuje bany IP z bazy) | P `BanIpCommandTest` (5), K (zapis wszystkich IP, błąd zapisu), `IpVisibilityTest` | Spigot bez limitów czasu (U-6). Rozszerzanie na powiązane konta bez potwierdzenia — temat II.6. | zachować; poprawić U-6 | tak |
-| C-03 | `/unban` | `<ip\|gracz\|uuid> [--silent]` | `punisherx.cmd.unban` | tak | tak | — | K (gracz, pojedynczy IP, prywatność IP), P `RemovalCommandSilentTest` | Odbanowanie po nazwie zdejmuje też bany powiązanych IP — semantyka do potwierdzenia w II.7. | zachować | tak |
+| C-03 | `/unban` | `<ip\|gracz\|uuid> [--silent]` | `punisherx.cmd.unban` | tak | tak | — | K (gracz, pojedynczy IP, prywatność IP), P `RemovalCommandSilentTest` | Gdy gracz nie ma bana, odbanowanie po nazwie zdejmuje bany IP jego adresów — semantyka do potwierdzenia w II.7 (§10 D-01). | zachować | tak |
 | C-04 | `/mute` | `<gracz> (czas) <powód> [flagi kar]` | `punisherx.cmd.mute` | tak | tak | — | K (czasowy/permanentny, błąd zapisu, marki) | Węzeł bez `default` w deskryptorach (U-7). Spigot bez limitów (U-6). | zachować; poprawić U-6, U-7 | warunkowo (§4.3) |
 | C-05 | `/unmute` | `<gracz> [--silent]` | `punisherx.cmd.unmute` | tak | tak | — | K, P `RemovalCommandSilentTest` | — | zachować | warunkowo |
 | C-06 | `/warn` | `<gracz> (czas) <powód> [flagi kar]` | `punisherx.cmd.warn` | tak | tak | — | K (czasowy/permanentny, liczba ostrzeżeń, eskalacja) | Spigot bez limitów (U-6). | zachować; poprawić U-6 | tak |
@@ -80,9 +80,9 @@ w komendzie; „Węzeł Spigot” to `permission` z `plugin.yml`, jeśli różny
 | C-18 | `/check` | `<gracz> <all\|ban\|jail\|mute\|warn>` | `punisherx.cmd.check` lub stary `punisherx.check`; własny nick bez uprawnień (Spigot: `punisherx.check`) | tak (+dialog listy) | tak | — | K (typ i zakres), `PunishmentReadPermissionsTest` | Na Spigot podgląd własnych kar nie działa dla zwykłego gracza, bo blokuje go `punisherx.check` z `plugin.yml` (U-5). `usage` w deskryptorach pomija `jail`. | zachować; poprawić U-5 | tak |
 | C-19 | `/history` | `<gracz> (strona)` | `punisherx.cmd.history`; własny nick bez uprawnień | tak (+dialog) | tak | — | K (prywatność, stronicowanie), `PunishmentReadPermissionsTest` | Spigot: jak U-5 (bramka `punisherx.cmd.history` blokuje podgląd własnej historii); strona nie jest ograniczona do ≥1 (U-10). | zachować; poprawić U-5, U-10 | tak |
 | C-20 | `/banlist` | `(strona) [--h]` | `punisherx.cmd.banlist` | tak (+dialog) | tak | — | K (aktywne i historia) | Spigot: strona bez ograniczenia ≥1 (U-10). Opis Paper w rejestracji kopiuje tekst `/history`. | zachować; poprawić U-10 | tak |
-| C-21 | `/note` | `add <gracz> <tekst>` \| `list <gracz> (strona)` \| `remove <gracz> <id>` | odczyt: `punisherx.see.notes` lub zarządzanie; `add/remove`: `punisherx.manage.notes` | tak | tak | — | P+S `StaffNotesDatabaseTest` (warstwa bazy), brak testu komendy | Tekst 3–500 znaków, bez znaków sterujących. | zachować (szczegóły P0.2b) | tak |
-| C-22 | `/report` | `(gracz) (powód)` | brak (każdy gracz); limit `reports.max-open-per-reporter` | tak (+dialog wg `reports.player-interface`) | tak (GUI) | — | P `ReportMessagesTest` (komunikaty GUI), brak testu komendy | Tylko gracz. | zachować (szczegóły P0.2b) | tak (bez GUI świata) |
-| C-23 | `/reports` | `gui\|book (strona)` \| `list\|history (strona)` \| `view <id>` \| `resolve\|reject <id> <notatka>` | odczyt: `punisherx.see.reports`; zmiany: `punisherx.manage.reports` | tak (+dialogi wg `reports.admin-interface`) | tak (GUI/książka) | — | brak testu komendy | Konsola: domyślnie `list`. | zachować (szczegóły P0.2b) | tak (bez GUI) |
+| C-21 | `/note` | `add <gracz> <tekst>` \| `list <gracz> (strona)` \| `remove <gracz> <id>` | odczyt: `punisherx.see.notes` lub zarządzanie; `add/remove`: `punisherx.manage.notes` | tak | tak | — | P+S `StaffNotesDatabaseTest` (warstwa bazy), brak testu komendy | Tekst 3–500 znaków, bez znaków sterujących. | zachować (szczegóły §15) | tak |
+| C-22 | `/report` | `(gracz) (powód)` | brak (każdy gracz); limit `reports.max-open-per-reporter` | tak (+dialog wg `reports.player-interface`) | tak (GUI) | — | P `ReportMessagesTest` (komunikaty GUI), brak testu komendy | Tylko gracz. | zachować (szczegóły §16) | tak (bez GUI świata) |
+| C-23 | `/reports` | `gui\|book (strona)` \| `list\|history (strona)` \| `view <id>` \| `resolve\|reject <id> <notatka>` | odczyt: `punisherx.see.reports`; zmiany: `punisherx.manage.reports` | tak (+dialogi wg `reports.admin-interface`) | tak (GUI/książka) | — | brak testu komendy | Konsola: domyślnie `list`. | zachować (szczegóły §16) | tak (bez GUI) |
 | C-24 | `/panel` | bez argumentów | `punisherx.cmd.panel` (`hasWithManage`) | tak (tylko gracz) | tak (tylko gracz) | — | `GuiRuntimeTest` (GUI, nie komenda) | — | zachować (GUI — P0.2c) | nie |
 | C-25 | `/punisherx`, `/prx` | podkomendy §3 | `punisherx.cmd.prx`, `help` bez uprawnień | tak | tak | — | `DatabaseBackupCommandContract` (export/import, 10) | **`punisherx.cmd.prx` ma `default: true`** — każdy gracz przechodzi bramkę podkomend administracyjnych (U-1). | zachować; poprawić U-1 | tak |
 | C-26 | `/langfix` | bez argumentów | `punisherx.cmd.prx` | tak | tak | — | brak | Jednorazowa konwersja `{}`→`<>` w pliku języka 1.x; podlega U-1 (każdy gracz może przepisać plik języka). | przenieść do narzędzia migracji 1.x→2.0 (VII.1); komendę wycofać | nie |
@@ -109,7 +109,7 @@ poza `help` sprawdzają `punisherx.cmd.prx` przez `hasWithLegacy` (U-1, U-2).
 |---|---|---|---|---|---|---|---|
 | F-01 | `--silent` | kary (C-01, 02, 04, 06, 08, 09, 13) i cofanie (C-03, 05, 07, 10, 14, 15, 17) | Bez komunikatów do celu i ogłoszeń; wykonujący dostaje prywatne potwierdzenie (`silent_success`). Dziedziczone przez akcje progów ostrzeżeń. | tak | tak | P+S `SilentConfirmationTest`, P `RemovalCommandSilentTest`, P `PunishCommandFlagsTest`, P `PunishmentActionExecutorSilentTest`, `MarkedPunishmentActionsTest` | zachować |
 | F-02 | `--force` | kary (C-01, 02, 04, 06, 08, 09, 13) | Pomija ochronę celu (`punisherx.bypass.*`). **Nie wymaga żadnego dodatkowego uprawnienia.** | tak | tak | P `PunishCommandFlagsTest` | poprawić: pominięcie ochrony wymaga osobnego uprawnienia (U-8) |
-| F-03 | `--mark`, `--mark=<nazwa>` | kary jak F-02 | Oznacza karę znacznikiem antycheata (`default` bez nazwy); wstrzymany znacznik blokuje karę; wielokrotny/błędny znacznik — odmowa. | tak | tak | P+S `PunishmentCommandOptionsTest`, K (marki), `MarkedPunishmentActionsTest` | zachować (szczegóły P0.2b) |
+| F-03 | `--mark`, `--mark=<nazwa>` | kary jak F-02 | Oznacza karę znacznikiem antycheata (`default` bez nazwy); wstrzymany znacznik blokuje karę; wielokrotny/błędny znacznik — odmowa. | tak | tak | P+S `PunishmentCommandOptionsTest`, K (marki), `MarkedPunishmentActionsTest` | zachować (szczegóły §14) |
 | F-04 | Parser flag | wszystkie komendy z F-01…F-03 | `PunishmentCommandOptions.parse`: flagi w dowolnym miejscu, usuwane przed analizą argumentów; tylko dokładne tokeny są flagami. Komendy cofania akceptują i ignorują `--force`/`--mark` (poza `/unmark`). | tak | tak | P+S `PunishmentCommandOptionsTest` | poprawić: jeden parser w warstwie wspólnej, nieobsługiwana flaga = błąd składni |
 | F-05 | `--h` | `/banlist` | Lista historyczna zamiast aktywnej. | tak | tak | K | zachować (nazwa do przeglądu w III.5) |
 | F-06 | `--force` | `/prx migrate` | Pomija drugie potwierdzenie migracji. | tak | tak | brak | zachować |
@@ -216,3 +216,207 @@ Do zapisania w `DECISIONS.md` (P0.4) jako decyzje zatwierdzone przez agenta:
 6. Stare węzły z `legacyToNew`, `punisherx.check` i `punisherx.owner` wycofane w 2.0 z dokumentacją migracji.
 7. `/langfix` przeniesione do narzędzia migracji 1.x→2.0, `/cache` do `/prx diag`.
 8. Limity `punisherx.max.*` i reguła podglądu własnych kar egzekwowane w core jednakowo na wszystkich platformach.
+
+---
+
+# Część 2 — kary, szablony, eskalacja, undo, mark, notatki, raporty (P0.2b)
+
+Punkt odniesienia i legenda testów jak w §0. Dodatkowe źródła tej części: klasy komend kar i cofania,
+`commands/PunishmentCommandOptions.kt`, `commands/PunishmentCommandUtils.kt`, `common/PunishmentActionExecutor.kt`,
+`templates/PunishTemplateManager.kt`, `resources/punish-templates.yml`, `config.yml` (`actions`, `kick`, `mute`,
+`reports`, `gui.punish`), `databases/{DatabaseHandler,PunisherDatabaseSchema,PunishmentUndoStore,MarkedPunishmentStore}.kt`,
+`basic/{PunishmentChecker,PunishmentManager,TimeHandler}.kt`, nasłuchiwacze logowania (`LegacyLoginListener`,
+`ModernLoginListener`/`PaperModernFeatures`), `gui/GuiPunishmentService.kt`, `reports/ReportService.kt`,
+`commands/{NoteCommand,ReportCommand,ReportsCommand}.kt`, wiki `ANTICHEAT-MARKS.md`, `REPORTS.md`, `CONFIGS.md`.
+
+Pliki `PunishmentUndoStore.kt` i `MarkedPunishmentStore.kt` są identyczne w obu edycjach; `PunishmentActionExecutor`,
+`PunishmentCommandOptions`, `PunishTemplateManager` i komendy cofania różnią się tylko technicznie (API platformy).
+Różnice funkcjonalne Paper/Spigot w tej części: limity `punisherx.max.*` (U-6, także w szablonach), fallback bana
+(`createProfile` vs `createPlayerProfile` — ta sama semantyka), dialogi Paper (`/change-reason`, raporty). Pełna
+analiza różnic plików — P0.2e.
+
+Ustalenia U-12, U-13 i U-20 potwierdzono jednorazową sondą w kontrakcie `SyntaxDbCommandContract` (prawdziwy SQLite,
+obie edycje: `./gradlew :punisherx-{paper,spigot}:test --tests '*SyntaxDbCommandIntegrationTest*'`); sondy nie dodano
+do repozytorium — testy regresji powstaną z kodem 2.0 (II.7, III.1).
+
+## 8. Wspólny przebieg nałożenia kary w 1.x
+
+Każda komenda kary (C-01, 02, 04, 06, 08, 09) i każdy poziom szablonu (C-13) powtarza ten sam ciąg kroków we własnej
+kopii kodu (komenda, `PunishCommand.apply*`, `GuiPunishmentService.apply` — trzy implementacje na edycję, sześć łącznie).
+
+| Krok | Zachowanie 1.x | Uwagi |
+|---|---|---|
+| 1. Uprawnienie wykonującego | `hasWithLegacy(<cmd>)` | U-2 (P0.2a). |
+| 2. Flagi | `PunishmentCommandOptions.parse` usuwa `--force`, `--silent`, `--mark…`; `allowMark` odrzuca błędny/powtórzony/wstrzymany znacznik (zapytanie do bazy). | F-01…F-04. |
+| 3. Cel | `resolvePlayerUuidOrNotify` — nick tylko dla bieżących sesji lokalnych, offline wymaga UUID (szczegóły P0.2d). | |
+| 4. Ochrona celu | Tylko gdy cel online; `--force` pomija. Funkcja zależy od komendy (U-8). | |
+| 5. Czas | `parseTimeAndReason`: pierwszy token po celu jest czasem, jeśli pasuje do `\d+[smhd]`; brak = bezterminowo (`end = -1`). | U-24. |
+| 6. Limit czasu | Paper: `exceedsMaxTime` (`punisherx.max.<typ>.<czas>`); Spigot: brak (U-6). | |
+| 7. Zapis aktywnej kary | `punishments` (`addPunishment`); przy `--mark` — transakcja `MarkedPunishmentStore.record` (aktywna + historia + znacznik). Webhook Discord wysyłany z wnętrza `addPunishment`. | U-16. |
+| 8. Zapis historii | Osobny `INSERT` do `punishmenthistory` (`addPunishmentHistory`, błąd tylko logowany); w szablonie `addTemplatePunishmentHistory` (historia + `punishment_templates` w jednej transakcji, ale osobnej od kroku 7). | U-16. |
+| 9. Powiadomienie proxy | BAN/BANIP: `proxyBridgeMessenger.notifyBan/notifyIpBan` (kolejka `bridge_events` + wiadomość pluginu) — P0.2g. | |
+| 10. Efekt na graczu | BAN/BANIP/KICK: `kick()` gracza online; MUTE/WARN/JAIL: komunikat do celu (pomijany przy `--silent`); JAIL: teleport przed zapisem (P0.2d). | |
+| 11. Komunikaty | Wykonujący: komunikat sukcesu lub `silent_success`; ogłoszenie dla posiadaczy `punisherx.see.<typ>` (bez wykonującego) i DiscordSRV — pomijane przy `--silent`. | |
+| 12. Akcje automatyczne | `actions.<klucz>` i progi ostrzeżeń jako komendy konsoli (§12). | U-18, U-19. |
+
+Decyzja (przebieg): **poprawić** — jeden przypadek użycia „nałóż karę” w core (§3.2 strategii) z etapami:
+autoryzacja → walidacja (cel, czas, limit, znacznik, ochrona) → **jedna transakcja** (aktywna kara, wpis historii,
+pochodzenie: komenda/szablon/znacznik/API/GUI, poziom szablonu) → wynik decyzji → efekty platformowe i powiadomienia
+jako osobny wynik efektu (II.8). Komenda, szablon, GUI, dialog, API i akcje automatyczne wywołują ten sam przypadek
+użycia (§3.2); żadna ścieżka nie ma własnej kopii reguł.
+
+## 9. Typy kar
+
+Egzekwowanie: „logowanie” — Spigot: `AsyncPlayerPreLoginEvent`; Paper ≥ 1.21.7: `AsyncPlayerPreLoginEvent`
+i `PlayerConnectionValidateLoginEvent` (`src/paperModern`, ładowane przez `PaperModernFeatures`); Paper < 1.21.7:
+`PlayerLoginEvent`, odczyt `getPunishments(uuid)` + `getPunishmentsByIP(ip)`;
+„czat” — `PunishmentChecker.onPlayerChat` (zapytanie SQL na każdą wiadomość).
+
+| ID | Typ | Nakładanie (1.x) | Egzekwowanie (1.x) | Paper | Spigot | Bridge | Testy | Różnice / uwagi | Decyzja 2.0 | Proxy 2.0 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| K-01 | BAN | `/ban`, szablon, GUI, akcje; rekord z `uuid` gracza. Przy błędzie zapisu (bez `--mark`) **fallback do listy banów platformy** `PROFILE` (U-15). | Odmowa wejścia przy logowaniu; wyrzucenie gracza online przy nałożeniu. Baza niegotowa → odmowa wejścia (`db_not_ready`); błąd zapytania przy gotowej bazie → wpuszczenie (U-14). | tak | tak | egzekwuje z bazy (odczyt) | K (trwały/permanentny, marki, błąd zapisu), P `UnconfirmedIdentityCommandTest`, `PunishmentMaxTimeTest` | Wygaśnięcie = usunięcie wiersza z `punishments` przy dowolnym odczycie (U-25). | zachować; poprawić U-14, U-15, U-16 | tak |
+| K-02 | BANIP | `/banip` (IP / gracz / UUID), szablon (wszystkie znane IP gracza); jeden rekord na adres, w kolumnie `uuid` zapisany adres IP. | Logowanie: dopasowanie kanonicznego IP; wyrzucenie gracza-celu online. | tak | tak | egzekwuje z bazy | P `BanIpCommandTest`, K (wszystkie IP, błąd zapisu, deduplikacja w szablonie, częściowa awaria) | Częściowy zapis wielu IP bez wycofania (U-16). Bez fallbacku platformy. Powiązanie kont i prywatność IP — P0.2d. | zachować; poprawić U-16; kontrakt celu w II.6 | tak |
+| K-03 | MUTE | `/mute`, szablon, GUI, akcje. | Czat: anulowanie wiadomości z komunikatem; opcjonalnie komendy prywatne (`mute.pm`, lista `mute.cmd`, `MuteCommandMatcher`); DiscordSRV (`block-muted-chat`, odczyt `isChatRestricted`). Błąd bazy → wiadomość przepuszczona (U-14). JAIL z `jail.restrictions.mute` działa jak MUTE. | tak | tak | — | K, `MuteCommandMatcherTest`, `DiscordSrvChatHookTest` | SQL przy każdej wiadomości i komendzie (U-26). Akcja `actions.mute` z domyślnej konfiguracji nigdy się nie wykonuje (U-18). | zachować; poprawić U-14, U-18, U-26 (stan z cache, II.5) | warunkowo (§4.3) |
+| K-04 | WARN | `/warn`, szablon, GUI, akcje; może być czasowe. Po zapisie liczona liczba **aktywnych** ostrzeżeń (`warn_no`) i uruchamiane progi (§12). | Brak efektu poza komunikatem; skutki przez progi `actions.warn.count`. | tak | tak | — | K (czasowe/permanentne, liczba, eskalacja), `GuiWarnMessageTest` | Ostrzeżenie z szablonu uruchamia też progi liczby ostrzeżeń (podwójna eskalacja — U-19). | zachować; poprawić U-19 | tak |
+| K-05 | KICK | `/kick <gracz\|all>`, szablon, GUI, akcje. Brak aktywnej kary; historia tylko przy `kick.history: true`, z szablonu i z `--mark` zawsze. | Rozłączenie sesji gracza online. | tak | tak | — | K (historia wg opcji, oznaczony kick) | Cel offline (podany UUID): brak sesji, a mimo to zapis historii, ogłoszenie „wyrzucony” i akcje `kicked` (U-20). | zachować; poprawić U-20 (KICK wymaga sesji — §6 Skok II) | tak |
+| K-06 | JAIL | `/jail`, szablon, GUI, akcje; teleport do więzienia przed zapisem; tryb Adventure. | Ruch (powrót w promień), komendy (`jail.allowed_commands`), czat (`jail.restrictions.mute`), logowanie (przywrócenie), zegar `online_time_only`. Szczegóły — P0.2d. | tak | tak | — | K (offline, brak lokalizacji, nieudany zapis oznaczonego), `JailClockTest`, `JailUtilsTest` | Brak lokalizacji: komenda i szablon kończą się **bez komunikatu** dla wykonującego (tylko log debug; GUI pokazuje `set_error`) — U-27. Nieudany zapis bez `--mark` zostawia gracza w więzieniu bez kary w bazie (P0.2d). | zachować (backend); poprawić U-27 | nie (§4.3) |
+
+Wspólne cechy typów w 1.x: aktywne kary tego samego typu mogą się nakładać (wiele wierszy), odczyt bierze wszystkie
+aktywne; kara jest aktywna, gdy `end == -1` lub `end > now` (`PunishmentManager`); zakres `server` (`network` lub
+nazwa serwera) filtruje odczyt i zapis (P0.2d). Decyzja: **zachować** nakładanie się kar i zakresy; wygaśnięcie jako
+stan wyliczany z czasu, a nie kasowanie wiersza przy odczycie (U-25).
+
+## 10. Cofanie i zmiana kar
+
+| ID | Operacja | Zachowanie 1.x | Audyt (kto/kiedy) | Wpływ na eskalację | Paper | Spigot | Testy | Różnice / uwagi | Decyzja 2.0 |
+|---|---|---|---|---|---|---|---|---|---|
+| D-01 | `/unban <gracz>` | Usuwa wszystkie aktywne BAN gracza; jeśli brak — szuka banów IP na adresach przypisanych do nicku i zdejmuje je. `/unban <ip>` — bany danego adresu. | brak (tylko log komend) | brak (historia nietknięta) | tak | tak | K, `RemovalCommandSilentTest` | Ban z fallbacku platformy (U-15) nie jest zdejmowany. Rozszerzenie na IP po nazwie — do decyzji w II.6/II.7. | poprawić: audyt cofnięcia (U-17) |
+| D-02 | `/unmute <gracz>` | Usuwa wszystkie aktywne MUTE. | brak | brak | tak | tak | K | — | poprawić (U-17) |
+| D-03 | `/unwarn <gracz>` | Usuwa **najnowsze** aktywne WARN (bez wyboru ID); obniża liczbę dla progów. | brak | szablon: brak; progi: tak (liczba aktywnych) | tak | tak | K („usuwa tylko ostatnie”) | — | zachować semantykę „najnowsze”, dodać cofanie po ID; audyt (U-17) |
+| D-04 | `/unjail <gracz>` | Zdejmuje JAIL, teleport wg `unjail.spawn_type_select` — P0.2d. | brak | brak | tak | tak | `RemovalCommandSilentTest` | — | P0.2d |
+| D-05 | `/clearall <gracz>` | Usuwa aktywne BAN, MUTE, WARN w bieżącym zakresie; historia zostaje. Komunikat: „wszystkie aktywne kary”. | brak | brak | tak | tak | K | **Nie zdejmuje JAIL ani BANIP** wbrew komunikatowi (U-17). | poprawić: jawny zakres typów (lista w komunikacie i w COMMANDS.md), audyt |
+| D-06 | `/change-reason <id> <powód>` | `UPDATE punishmenthistory SET reason` po ID (3–255 znaków); Paper bez argumentów otwiera dialog. | brak | zmienia dopasowanie wpisów bez szablonu (U-22) | tak (+dialog) | tak | K („aktualizuje historię”) | **ID z komunikatu kary i z `/check` to ID aktywnej kary, nie historii** (U-12); aktywna kara zachowuje stary powód; po zmianie `/unpunish` i cofanie z GUI nie zdejmują aktywnej kary (U-13). | poprawić: jeden identyfikator kary, zmiana powodu aktywnej kary i historii w jednej operacji z audytem (II.7) |
+| D-07 | `/unpunish <gracz> <szablon>` | §13. | `punishment_undos` | tak | tak | tak | P `UnpunishCommandTest`, `PunishmentUndo{Store,Integration}Test`, K | — | §13 |
+| D-08 | `/unmark …` | §14. | `punishment_undos` + `punishment_mark_pauses` | tak | tak | tak | K, `MarkedPunishmentContractTest` | — | §14 |
+| D-09 | Cofnięcie z GUI (przeglądarka kar) | `undoActivePunishment`: dokładnie wybrana aktywna kara (porównanie całego wiersza, odrzuca nieaktualne wpisy), z wpisem historii i jej wkładem w eskalację; BANIP z szablonu — wszystkie IP zdarzenia. | `punishment_undos` | tak | tak | tak | P `GuiPunishmentUndoTest` | Inna semantyka niż D-01…D-05 dla tej samej czynności (U-17). | zachować semantykę GUI jako wzorzec dla wszystkich cofnięć |
+| D-10 | Usunięcie danych gracza (GUI `ConfirmDeleteGUI`) | `deletePlayerData`: kasuje aktywne kary, historię, wpisy szablonów, cofnięć i znaczników gracza w zakresie. | brak | zeruje | tak | tak | brak | Zostawia notatki, zgłoszenia i `bridge_events` (U-23). Twarde usunięcie bez kopii. | przenieść do jawnej operacji retencji/RODO (P0.4) z audytem i pełnym zakresem danych |
+| D-11 | Wygaśnięcie | Wiersz aktywnej kary kasowany przy pierwszym odczycie po terminie (`getPunishments`), także w ścieżce `/check`, czatu, logowania. | — | brak (historia liczy się dalej) | tak | tak | pośrednio K | U-25. | poprawić: wygaśnięcie wyliczane, bez zapisu przy odczycie; sprzątanie osobnym zadaniem |
+
+Cofnięcia D-01…D-05 nie wywołują akcji automatycznych. Ogłoszenia (poza `--silent`) są niespójne: `/unban`
+i `/unjail` — w grze (`punisherx.see.unban`/`unjail`) i przez DiscordSRV; `/unmute`, `/unwarn` — tylko DiscordSRV
+(i komunikat do celu przy `/unmute`); `/clearall` — tylko komunikat do celu. Nie mają odpowiednika w historii — po `/unban` historia pokazuje bana jak wygasłego
+w terminie lub nadal „trwającego” do końca okresu.
+
+## 11. Szablony `/punish`
+
+| ID | Element | Zachowanie 1.x | Paper | Spigot | Testy | Różnice / uwagi | Decyzja 2.0 | Proxy 2.0 |
+|---|---|---|---|---|---|---|---|---|
+| T-01 | Plik | `punish-templates.yml`, sekcja `templates`; kopiowany z zasobów przy braku; istniejący plik bez automatycznej aktualizacji. 12 przykładowych szablonów (Griefing, Spam, …). Separator ścieżek wyłączony — nazwy mogą zawierać kropki i spacje. | tak | tak | P `PunishBrigadier*Test`, `PunishCommandCompletionTest` | Brak walidacji przy wczytaniu/`/prx validate`: nieznany typ lub czas wychodzi dopiero przy użyciu (`invalid_type`, `invalid_time`). | zachować format; poprawić: walidacja przy starcie, reloadzie i `validate` | tak |
+| T-02 | Szablon | `reason` (wymagany — bez niego szablon „nie istnieje”) + poziomy `1…n` (`punish`: ban/banip/mute/warn/kick/jail, `time`: format §4 F-07 lub `permanent`/brak = bezterminowo). Nazwa bez rozróżniania wielkości liter. | tak | tak | K | `permanent` działa tylko w szablonach (U-24). | zachować | tak |
+| T-03 | Wybór poziomu | Bez argumentu: liczba niecofniętych wpisów historii szablonu dla gracza + 1. Z argumentem `(poziom)` ≥ 1: wymuszony. Poziom ponad maksimum — **najwyższy zdefiniowany poziom ≤ żądanego** (ostatni poziom powtarzany); luki w numeracji — najbliższy niższy. | tak | tak | K („clamp to last level”), P `UnpunishCommandTest` | Błąd odczytu historii przerywa komendę (nie resetuje do poziomu 1) — dobre zachowanie do zachowania. | zachować | tak |
+| T-04 | Wykonanie poziomu | Kara jak komenda bezpośrednia (§8) z powodem szablonu; ochrona celu sprawdzana dla typu poziomu; limit czasu na Paper (`punisherx.max.<typ>`). BANIP — wszystkie znane IP gracza. KICK — zawsze wpis historii (eskalacja), także przy `kick.history: false`. | tak | tak (bez limitów) | K (wszystkie typy, BANIP, błędy), P `PunishmentMaxTimeTest`, `PunishCommandFlagsTest` | Trzecia kopia logiki kar (`PunishCommand.apply*`). | poprawić: jeden przypadek użycia (§8) | tak, bez JAIL — jawna odmowa przed zapisem (§4.3) |
+| T-05 | Uprawnienia | `punisherx.cmd.punish` dla wszystkich szablonów i typów — szablon z BAN nie wymaga `punisherx.cmd.ban`. | tak | tak | K | Brak uprawnień per szablon. | zachować węzeł; rozważyć w III.1 węzły per szablon (`punisherx.punish.<szablon>`) — decyzja w III.1 | tak |
+| T-06 | Tożsamość szablonu w historii | Tabela `punishment_templates` (`historyId`, nazwa małymi literami, UUID gracza). Wpisy historii sprzed tej tabeli (bez wiersza szablonu) liczone, gdy `uuid` i **powód równy bieżącemu `reason` szablonu**. | tak | tak | P `PunishmentUndoStoreTest` | Zmiana nazwy szablonu zeruje drabinę; zmiana `reason` w pliku lub `/change-reason` zmienia liczenie starych wpisów (U-22). Brak okna przedawnienia — wygasłe kary liczą się zawsze. | poprawić: stabilny identyfikator szablonu, jawna polityka przedawnienia (domyślnie: bez przedawnienia, jak 1.x); migracja starych wpisów z raportem (VII.1) | tak |
+
+## 12. Eskalacja i akcje automatyczne
+
+| ID | Mechanizm | Zachowanie 1.x | Paper | Spigot | Testy | Różnice / uwagi | Decyzja 2.0 |
+|---|---|---|---|---|---|---|---|
+| E-01 | Drabina szablonu | T-03: kolejne użycie tego samego szablonu wobec gracza wybiera wyższy poziom; liczone niecofnięte wpisy historii w zakresie serwera (BANIP wielu IP = jedno zdarzenie). | tak | tak | K (eskalacja, BANIP), `PunishmentUndoStoreTest` | Równoległe `/punish` na dwóch serwerach mogą wybrać ten sam poziom (odczyt i zapis bez blokady). | zachować; poprawić współbieżność (II.8, ryzyko „podwójne kary i eskalacja” §9) |
+| E-02 | Progi ostrzeżeń | `actions.warn.count.<n>`: po każdym WARN liczba aktywnych ostrzeżeń gracza (`getActiveWarnCount`, zakres serwera); wykonywany próg równy liczbie albo **najwyższy próg ≤ liczby**. Starsza sekcja `warn.actions` czytana, gdy brak nowej. Placeholdery `{player}`, `{warn_no}`. | tak | tak | K (eskalacja), P `PunishmentActionExecutorSilentTest` | Każde ostrzeżenie powyżej najwyższego progu ponownie wykonuje jego komendy; ostrzeżenia z szablonu też uruchamiają progi (U-19). Wygasłe/cofnięte ostrzeżenia nie liczą się. | zachować progi; poprawić: semantyka „próg osiągnięty pierwszy raz” vs „co najmniej” jako jawna opcja, domyślnie zgodna z 1.x; decyzja o łączeniu z drabiną szablonów w III.1 |
+| E-03 | Akcje po karze | `actions.<klucz>` — komenda lub lista: `banned`, `ip_banned`, `muted`, `kicked`, `jailed` (komendy i szablony); GUI dodatkowo `warned`. Placeholdery wg kary (`{player}`, `{reason}`, `{time}`, `{id}` …). | tak | tak | `PunishmentActionExecutorSilentTest`, `MarkedPunishmentActionsTest` | Domyślna konfiguracja i wiki opisują `actions.mute` — **nigdy nie wykonywane** (kod szuka `muted`); `warned` nieudokumentowane (U-18). | poprawić: zamknięta lista kluczy w schemacie konfiguracji, walidacja nieznanych kluczy, migracja `mute`→`muted` (VII.1) |
+| E-04 | Wykonanie akcji | Tekst komendy z podstawionymi placeholderami wykonywany jako konsola (`dispatchCommand`). Dla komend PunisherX (także aliasów i `punisherx:`) dopisuje `--silent` przy cichej karze i zastępuje `--mark` znacznikiem źródłowym. Komendy innych pluginów — bez zmian. | tak | tak | `PunishmentActionExecutorSilentTest`, `MarkedPunishmentActionsTest` | Wewnętrzna eskalacja przez tekst własnych komend (parsowanie, aliasy, uprawnienia konsoli). Placeholdery bez ucieczki — powód kary trafia do tekstu komendy innego pluginu (wstrzyknięcie argumentów, U-28). | poprawić: kary następcze PunisherX jako bezpośrednie wywołanie przypadku użycia core z dziedziczeniem `silent`/`mark` (§6 Skok III: „nie uzależniać podstawowych operacji wewnętrznych od wywoływania własnych komend jako tekstu”); komendy innych pluginów zostają jako akcje konfigurowalne z bezpiecznym podstawianiem |
+| E-05 | Akcje przy cofaniu | Brak (cofnięcie nie uruchamia akcji i nie cofa efektów zewnętrznych, np. potrącenia waluty). | tak | tak | wiki ANTICHEAT-MARKS | — | zachować (udokumentować) |
+
+## 13. Undo szablonu (`/unpunish`)
+
+| ID | Element | Zachowanie 1.x | Testy | Decyzja 2.0 |
+|---|---|---|---|---|
+| UN-01 | Wybór | Najnowszy niecofnięty wpis historii danego szablonu i gracza w dostępnych zakresach (wpisy bez tabeli szablonów — po UUID i powodzie). BANIP — wszystkie wiersze tego samego zdarzenia. | P `UnpunishCommandTest` (9), `PunishmentUndoStoreTest` | zachować |
+| UN-02 | Skutek | W jednej transakcji: wpis `punishment_undos` (kto, kiedy; klucz główny blokuje podwójne cofnięcie), usunięcie odpowiadającej aktywnej kary dopasowanej **po wszystkich polach zdarzenia** (nie po ID), usunięcie nieprzetworzonych `bridge_events` bana, jeśli nie ma innego bana. Historia zostaje z oznaczeniem cofnięcia; poziom drabiny spada o 1. | K (cofanie eskalacji), `PunishmentUndoIntegrationTest` | zachować (wzorzec audytowanego cofnięcia); poprawić dopasowanie przez stabilny identyfikator kary zamiast porównania pól (U-13) |
+| UN-03 | Jail | Zwolnienie z cache tylko, gdy gracz nie ma innego aktywnego JAIL. | K („unmark leaves another active jail”) | zachować (II.7: cofanie nie zdejmuje innych aktywnych kar) |
+| UN-04 | Komunikaty | Tylko prywatne potwierdzenie wykonującego (`success`/`silent_success`), bez ogłoszenia i bez DiscordSRV. | `UnpunishCommandTest` | zachować; ujednolicić z D-01…D-05 w III.5 |
+| UN-05 | Wpływ na proxy | Rozłączenie już wykonane nie jest cofane; kolejka bridge oczyszczana tylko z nieprzetworzonych zdarzeń. | wiki | zachować (P0.2g) |
+
+## 14. Znaczniki antycheata (`--mark`, `/unmark`)
+
+Funkcja pozwala antycheatowi wywoływać zwykłe komendy kar ze znacznikiem detekcji, a administratorowi cofnąć
+wszystkie kary błędnej detekcji i zablokować kolejne. Implementacja (`MarkedPunishmentStore`) jest najbardziej
+dopracowaną częścią modelu danych 1.x i jest punktem odniesienia dla 2.0.
+
+| ID | Element | Zachowanie 1.x | Paper | Spigot | Testy | Decyzja 2.0 | Proxy 2.0 |
+|---|---|---|---|---|---|---|---|
+| M-01 | Znacznik | `--mark` (= `default`) lub `--mark=<nazwa>`; nazwa 1–64 znaki `[A-Za-z0-9][A-Za-z0-9_.:-]*`, normalizowana do małych liter; dokładnie jeden; niezależny od powodu i nicku. Obsługiwane: `/ban`, `/banip`, `/mute`, `/warn`, `/jail`, `/kick` (też `all`), `/punish`. | tak | tak | P+S `PunishmentCommandOptionsTest`, K | zachować | tak (bez JAIL) |
+| M-02 | Zapis | Jedna transakcja z blokadą wiersza `punishment_mark_lock` (serializacja między serwerami): sprawdzenie wstrzymania, aktywna kara (KICK bez aktywnej), historia, `punishment_marks` (historyId, activeId, UUID gracza), opcjonalnie wpis szablonu. Błąd → odmowa bez fallbacku platformy i bez powiadomienia proxy. Oznaczony KICK zawsze w historii. | tak | tak | `MarkedPunishmentContractTest` (11), K | zachować jako wzorzec transakcji nałożenia kary (§8) | tak |
+| M-03 | Wstrzymanie | `/unmark pause <znacznik>`: w jednej transakcji trwałe wstrzymanie (`punishment_mark_pauses`, zakres serwera) i cofnięcie dotychczasowych kar detekcji; kolejne komendy z tym znacznikiem odmawiane (`--force` nie omija). `resume` usuwa wstrzymanie tylko z bieżącego zakresu; nie przywraca kar. Przetrwa restart. | tak | tak | K (pauza/wznowienie) | zachować | tak |
+| M-04 | Cofanie | `/unmark <gracz\|all> (znacznik)`: wszystkie oznaczone kary gracza/wszystkich (opcjonalnie jednej detekcji) w dostępnych zakresach; audyt w `punishment_undos`; historia zachowana; usuwa aktywną karę po ID **i** polach zdarzenia; czyści nieprzetworzone `bridge_events`. Wynik = liczba wpisów historii. | tak | tak | K, `MarkedPunishmentActionsTest` | zachować; potwierdzenie dla `all` bez znacznika (operacja masowa, §7 „ograniczenia operacji zbiorczych”) — III.2 | tak |
+| M-05 | Dziedziczenie | Akcje automatyczne PunisherX (E-04) dziedziczą znacznik źródłowy (zastępuje znacznik akcji); komendy innych pluginów i komendy zdejmowania kar — bez zmian. | tak | tak | `MarkedPunishmentActionsTest` | zachować (realizacja przez core, nie tekst) | tak |
+| M-06 | Zakresy | Lokalny zakres cofa swoje i `network`; `network` — wszystko. Wstrzymanie `network` obejmuje wszystkie serwery, lokalne — ten serwer i komendy w zakresie `network`. | tak | tak | K | zachować; opis w modelu zakresów (II.1) | tak |
+| M-07 | Uprawnienia | `punisherx.cmd.unmark` dla cofania, wstrzymania i wznowienia; nakładanie — uprawnienie komendy kary. Brak osobnego węzła dla `pause`/`resume`. | tak | tak | — | zachować; rozważyć osobny węzeł dla `all`/`pause` w III.2 | tak |
+
+## 15. Notatki administracyjne (`/note`)
+
+| ID | Element | Zachowanie 1.x | Paper | Spigot | Testy | Różnice / uwagi | Decyzja 2.0 | Proxy 2.0 |
+|---|---|---|---|---|---|---|---|---|
+| N-01 | Charakter | Prywatna obserwacja personelu; **nie jest karą**, nie wpływa na eskalację, nie jest werdyktem antycheata. | tak | tak | — | — | zachować | tak |
+| N-02 | Dodanie | `add <gracz\|uuid> <tekst>`: 3–500 znaków, bez znaków sterujących, autor 1–64 znaki; zapis z zakresem serwera; wymaga gotowej bazy. | tak | tak | P+S `StaffNotesDatabaseTest` | Brak testu komendy. | zachować | tak |
+| N-03 | Lista | `list <gracz> (strona)`: 10 na stronę, od najnowszych; tekst wyświetlany dosłownie (bez MiniMessage, bez wstrzykiwania kliknięć); linki stron. | tak | tak | `StaffNotesDatabaseTest` | **Odczyt bez filtra zakresu serwera** — notatki z innych serwerów widoczne (z etykietą serwera), inaczej niż kary (U-23). | zachować; zakres notatek — jawna decyzja w III.4 (domyślnie: widoczne w całej sieci jak w 1.x, z etykietą) | tak |
+| N-04 | Usunięcie | `remove <gracz> <id>`: twarde usunięcie; ID musi należeć do wskazanego gracza. Brak audytu poza logiem komend. | tak | tak | `StaffNotesDatabaseTest` | — | zachować; audyt usunięcia (III.4) | tak |
+| N-05 | Uprawnienia i API | Odczyt: `punisherx.see.notes` lub zarządzanie; zmiany: `punisherx.manage.notes`. API 1.x udostępnia odczyt notatek. | tak | tak | — | — | zachować; API — P0.2c | tak |
+
+## 16. Zgłoszenia graczy (`/report`, `/reports`)
+
+| ID | Element | Zachowanie 1.x | Paper | Spigot | Testy | Różnice / uwagi | Decyzja 2.0 | Proxy 2.0 |
+|---|---|---|---|---|---|---|---|---|
+| Z-01 | Złożenie | `/report (gracz) (powód)` — tylko gracz; bez argumentów interfejs wg `reports.player-interface` (AUTO/GUI/DIALOG/BOOK). Reguły w `ReportService` (wspólne dla GUI, dialogu, książki): nie na siebie, powód 3–255 bez znaków sterujących, jedno otwarte zgłoszenie na parę zgłaszający–podejrzany, limit `reports.max-open-per-reporter` (domyślnie 3). | tak (+dialog) | tak (GUI) | P `ReportMessagesTest` | Sprawdzenie i zapis synchronizowane tylko w jednej JVM — przy wspólnej bazie wielu serwerów możliwe duplikaty i przekroczenie limitu (U-23). | zachować reguły; poprawić atomowość (III.4) | tak (bez GUI świata) |
+| Z-02 | Powiadomienie | Do zgłaszającego (z liczbą otwartych zgłoszeń na podejrzanego) i do personelu online z `punisherx.see.reports`. | tak | tak | `ReportMessagesTest` | Tylko lokalny serwer. | zachować; powiadomienia sieciowe — VI.2 | tak |
+| Z-03 | Przegląd | `/reports gui\|book (strona)`, `list\|history (strona)` (rozmiar `reports.page-size` 1–50), `view <id>`; konsola domyślnie `list`. Zgłoszenia **bez zakresu serwera** (globalne dla bazy). | tak (+dialogi) | tak (GUI/książka) | brak testu komendy | — | zachować; zakres — decyzja w III.4 | tak (tekst) |
+| Z-04 | Rozpatrzenie | `resolve\|reject <id> <notatka>` (3–255 znaków): wpis `report_resolutions` (status, kto, notatka, kiedy); klucz główny blokuje dwie decyzje; zamknięcie pozwala zgłaszającemu złożyć kolejne. Uprawnienie `punisherx.manage.reports`. | tak | tak | brak | `deleteReport` istnieje, ale nie jest używane. Zgłoszenie nie jest powiązane z nałożoną karą. | zachować; powiązanie zgłoszenie→kara jako opcja w III.4 | tak |
+
+## 17. Ustalenia części 2 (błędy i niespójności 1.x)
+
+Kontynuacja tabeli z §6.3. Wszystkie trafią do listy znanych błędów w `BASELINE.md` (P0.3a). U-12…U-15 dotyczą
+poprawności danych lub egzekwowania także w linii 1.x — zgłoszone właścicielowi w PR etapu P0.
+
+| ID | Waga | Ustalenie | Dowód | Wymaganie 2.0 |
+|---|---|---|---|---|
+| U-12 | **wysoka** | `/change-reason <id>` zmienia wiersz `punishmenthistory` o tym ID, a użytkownik widzi ID aktywnej kary (`punishments`) w komunikacie po nałożeniu kary, w `/check` i w webhooku — to niezależne liczniki. Zmieniany jest więc **inny wpis historii** (np. wcześniejszy kick), a aktywna kara (powód widoczny przy logowaniu, na czacie) nigdy nie dostaje nowego powodu. | sonda (obie edycje): kick z historią (hist. #1) + ban (akt. #1, hist. #2) → `/change-reason 1` zmienia KICK #1, powód bana bez zmian | Jeden identyfikator kary widoczny dla użytkownika; zmiana powodu dotyczy kary (aktywnej i historii) w jednej transakcji z audytem (II.7). |
+| U-13 | **wysoka** | Po zmianie powodu wpisu historii `/unpunish` oznacza wpis jako cofnięty i obniża drabinę, ale **nie usuwa aktywnej kary** (dopasowanie aktywnej kary po polach, w tym po powodzie) — komenda zgłasza sukces, gracz pozostaje ukarany. To samo dotyczy cofnięcia z GUI (`undoActive` nie znajduje historii, usuwa tylko aktywną karę, drabina zostaje). | sonda (obie edycje): `/punish` MUTE → `/change-reason <hist>` → `/unpunish` ⇒ aktywnych 1, cofnięć 1, poziom 0 | Powiązanie aktywnej kary i historii przez stabilny identyfikator, nie przez porównanie pól; test „zmiana powodu, potem cofnięcie”. |
+| U-14 | **wysoka (fail-open)** | `getPunishments`/`getPunishmentsByIP` przy błędzie zapytania zwracają pustą listę. Gdy baza jest „gotowa”, ale zapytanie zawiedzie, zbanowany gracz **wchodzi na serwer**, wyciszony **pisze na czacie**, a hook DiscordSRV przepuszcza wiadomości. Tylko stan „baza niegotowa” odmawia wejścia. Polityka nie jest jawna ani konfigurowalna. | `DatabaseHandler.getPunishments`, `LegacyLoginListener`, `ModernLoginListener`, `PunishmentChecker` | Jawna polityka fail-open/fail-closed per operacja (decyzja P0.4, implementacja VI.3); odczyt rozróżnia „brak kar” od „nie wiadomo”. |
+| U-15 | średnia | BAN przy błędzie zapisu (bez `--mark`) nakłada ban na liście platformy (`PROFILE`), a następnie kontynuuje jak sukces: wysyła wykonującemu `db_error` **i** komunikat sukcesu, ogłoszenie, akcje `banned`, powiadomienie proxy, próbę zapisu historii. Ban platformy jest niewidoczny dla PunisherX (`/check`, `/unban`, historia, API, bridge). MUTE/WARN/JAIL/BANIP w tej sytuacji przerywają. | `BanCommand`, `PunishCommand.applyBan`, K („template IP failure never falls back”) | Brak ukrytych ścieżek zapisu poza magazynem PunisherX; błąd zapisu = jednoznaczna porażka bez efektów (II.2). |
+| U-16 | średnia | Zapisy nieatomowe: aktywna kara i historia to osobne operacje (błąd historii tylko logowany → aktywna kara bez historii); BANIP wielu adresów zapisuje część IP i zgłasza błąd bez wycofania; webhook Discord wysyłany z wnętrza zapisu aktywnej kary. Wyjątek: ścieżka `--mark` (jedna transakcja). | `DatabaseHandler.addPunishment/addPunishmentHistory`, `BanIpCommand`, K („partial template IP failure”) | Jedna transakcja na decyzję (aktywna kara + historia + pochodzenie); efekty i powiadomienia po zatwierdzeniu (II.8). |
+| U-17 | średnia | Niespójne cofanie: `/unban`, `/unmute`, `/unwarn`, `/unjail`, `/clearall` kasują aktywne kary **bez audytu** (kto, kiedy) i bez wpływu na drabinę szablonu, a `/unpunish`, `/unmark` i GUI zapisują cofnięcie. `/clearall` nie zdejmuje JAIL ani BANIP, choć komunikat mówi o wszystkich aktywnych karach. | klasy komend, `PunishmentUndoStore`, K | Jedno cofnięcie w core z audytem i jawnym wpływem na eskalację; zakres `/clearall` jawny (III.3). |
+| U-18 | średnia | Klucz akcji `actions.mute` w domyślnym `config.yml` i w wiki (PL/EN `CONFIGS.md`) nigdy nie jest wykonywany — kod używa `actions.muted`. GUI używa nieudokumentowanego `warned`. Pozostałe klucze (`banned`, `ip_banned`, `jailed`) nieopisane. | `PunishmentActionExecutor` (wywołania), `config.yml`, wiki | Zamknięta, udokumentowana lista kluczy akcji ze schematem i walidacją; migracja `mute`→`muted` (VII.1). |
+| U-19 | niska | Progi ostrzeżeń: „najwyższy próg ≤ liczby” powtarza akcję najwyższego progu przy każdym kolejnym ostrzeżeniu (np. domyślnie 8. i 9. ostrzeżenie ponownie wykonują ban 30d z progu 7). Ostrzeżenie z szablonu podnosi też liczbę dla progów, więc działa podwójna eskalacja. Zachowanie nieopisane. | `PunishmentActionExecutor.executeThresholdCommands` | Semantyka progów jawna i opisana; decyzja o łączeniu drabiny szablonu i progów (III.1). |
+| U-20 | średnia | `/kick` celu offline (podanego UUID) „udaje” wyrzucenie: zapis historii (przy `kick.history: true`), ogłoszenie, akcje `kicked` (domyślnie `eco take {player} 1000`). | `KickCommand` | KICK wymaga aktywnej sesji; brak sesji = jednoznaczny wynik bez efektów (§6 Skok II). |
+| U-21 | średnia | GUI to osobna implementacja nakładania kar (`GuiPunishmentService`): bez limitów `punisherx.max.*`, bez `--silent`/`--mark`, bez publikacji DiscordSRV, czas `perm` zamiast `permanent`; `gui.punish.use_force: true` w domyślnej konfiguracji wyłącza ochronę celu w GUI (wartość domyślna w kodzie: `false`). | `GuiPunishmentService`, `PunishTypeGUI`, `config.yml` | GUI wywołuje ten sam przypadek użycia co komendy; pominięcie ochrony wymaga uprawnienia (U-8), nie przełącznika konfiguracji (IV.3). |
+| U-22 | niska | Tożsamość drabiny szablonu: nazwa szablonu (zmiana nazwy zeruje drabinę) oraz dla starych wpisów — równość powodu z `reason` szablonu (zmiana tekstu w pliku lub `/change-reason` usuwa wpisy z drabiny albo je dodaje). Wpisy liczą się bez przedawnienia. | `PunishmentUndoStore.eligible` | Stabilny identyfikator szablonu niezależny od nazwy wyświetlanej i powodu; przedawnienie jako jawna opcja (III.1). |
+| U-23 | niska | Zakresy i spójność danych pomocniczych: notatki zapisywane z zakresem, ale czytane i usuwane bez filtra; zgłoszenia bez zakresu; limit zgłoszeń sprawdzany nieatomowo między serwerami; `deleteReport` nieużywane; „usuń dane gracza” w GUI pomija notatki, zgłoszenia i `bridge_events`. | `DatabaseHandler` (notatki, zgłoszenia, `deletePlayerData`) | Jawna polityka zakresu dla notatek i zgłoszeń (III.4); atomowe ograniczenia; retencja/usuwanie danych gracza jako jedna operacja (P0.4). |
+| U-24 | niska | Czas: tylko jednostki `s/m/h/d`; `0s` przyjmowane (kara natychmiast nieaktywna, ale zapisana i ogłoszona); `permanent` działa tylko w szablonach (w `/ban Steve permanent …` staje się częścią powodu), GUI używa `perm`; `sekundy × 1000` bez kontroli przepełnienia (możliwy ujemny `endTime`, kolidujący z kodowaniem wstrzymanego zegara Jail `< -1`). | `TimeHandler`, `parseTimeAndReason`, `GuiPunishmentService` | Jeden typ czasu trwania we wspólnej definicji: dodatni, z górną granicą, jednakowe słowo „bezterminowo” (F-07). |
+| U-25 | niska | Odczyt z efektem ubocznym: każde `getPunishments` kasuje wygasłe wiersze aktywnych kar (także `/check`, czat, logowanie); równoległe serwery kasują te same wiersze. | `DatabaseHandler.getPunishments` | Wygaśnięcie wyliczane z czasu; sprzątanie osobnym, idempotentnym zadaniem (II.2). |
+| U-26 | niska (wydajność) | Każda wiadomość czatu i każda komenda gracza wykonuje zapytanie SQL o kary (MUTE/JAIL). | `PunishmentChecker.onPlayerChat/onPlayerCommand` | Szybki odczyt stanu bez SQL na wiadomość (II.5); pomiar bazowy w P0.3c. |
+| U-27 | niska | `/jail` i szablon JAIL bez skonfigurowanej lokalizacji więzienia kończą się bez żadnego komunikatu dla wykonującego (tylko log debug). | `JailCommand`, `PunishCommand.applyJail` | Każda odmowa z jednoznacznym wynikiem dla wykonującego (P0.2d, IV.2). |
+| U-28 | niska (bezpieczeństwo) | Akcje automatyczne podstawiają powód i nick do tekstu komendy bez ucieczki; powód zawierający np. flagi lub dodatkowe argumenty zmienia znaczenie komendy innego pluginu wykonywanej przez konsolę. Ryzyko ograniczone do osób z uprawnieniem do kar. | `PunishmentActionExecutor.dispatchCommands` | Dane traktowane jako tekst (§7 „Bezpieczeństwo”); bezpieczne podstawianie argumentów w akcjach (III.1). |
+
+## 18. Podsumowanie decyzji części 2 dla P0.4 i kolejnych etapów
+
+Do zapisania w `DECISIONS.md` (P0.4) jako decyzje zatwierdzone przez agenta:
+
+9. Jeden przypadek użycia „nałóż karę” w core dla komend, szablonów, GUI, dialogów, API i akcji automatycznych;
+   zapis decyzji (aktywna kara, historia, pochodzenie) w jednej transakcji; efekty i powiadomienia jako osobny wynik.
+   Brak fallbacku do list banów platformy.
+10. Jeden identyfikator kary widoczny dla użytkownika i wspólny dla aktywnego stanu i historii; zmiana powodu
+    i cofnięcie operują na tym identyfikatorze (nie na porównaniu pól).
+11. Każde cofnięcie (komendy `un*`, `/clearall`, `/unpunish`, `/unmark`, GUI, API) zapisuje audyt (kto, kiedy, skąd)
+    i zachowuje historię; wpływ na eskalację szablonu określony jawnie (domyślnie: cofnięcie usuwa wkład w drabinę,
+    jak w `/unpunish` 1.x); cofnięcie nie zdejmuje innych aktywnych kar tego samego typu.
+12. Wygaśnięcie wyliczane z czasu, bez kasowania przy odczycie; nakładające się kary tego samego typu dozwolone.
+13. Szablony: format `punish-templates.yml` zachowany, walidacja przy starcie/reloadzie/`validate`, stabilny
+    identyfikator szablonu, drabina bez przedawnienia domyślnie (jak 1.x), przedawnienie jako opcja.
+14. Akcje automatyczne: kary następcze PunisherX przez core (dziedziczenie `silent`/`mark`), komendy innych pluginów
+    jako konfigurowalne akcje z bezpiecznym podstawianiem; zamknięta lista kluczy (`mute`→`muted` w migracji).
+15. Znaczniki antycheata (transakcja z blokadą, wstrzymanie, zakresy, audyt) przenoszone jako wzorzec modelu danych.
+16. KICK wymaga sesji; JAIL i inne efekty niedostępne na platformie odrzucane jawnie przed zapisem (także w szablonach).
+17. Polityka fail-open/fail-closed dla logowania, czatu i komend jawna i konfigurowalna (rozstrzygnięcie w P0.4).
+18. Notatki i zgłoszenia: reguły walidacji i limity z 1.x zachowane; zakres sieć/serwer jako jawna decyzja w III.4,
+    atomowe limity zgłoszeń, audyt usunięć.
