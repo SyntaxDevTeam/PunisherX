@@ -14,7 +14,7 @@ do użycia produkcyjnego.
 | [STRATEGY-PL.md](STRATEGY-PL.md) | Strategiczny plan migracji i przebudowy (źródło prawdy dla zakresu, etapów i bramek jakości). Kopia dokumentu z 9.12.2026, punkt odniesienia `main` @ `ea0d966`. | obowiązujący |
 | [README.md](README.md) | Ten indeks, model gałęzi i zasady przenoszenia poprawek z 1.x. | obowiązujący |
 | [BACKPORTS.md](BACKPORTS.md) | Rejestr poprawek 1.x (`main`) do przeniesienia do 2.0: format wpisu, procedura przeglądu, bieżący stan. | obowiązujący |
-| [FEATURE-CATALOG.md](FEATURE-CATALOG.md) | Katalog funkcji 1.x: komendy, uprawnienia, kary, GUI, integracje, tożsamość, Jail — z decyzją docelową. | w toku: komendy, aliasy, uprawnienia, flagi (P0.2a); kary, szablony, eskalacja, undo, mark, notatki, raporty (P0.2b); GUI, dialogi, książki, integracje, konfiguracje, języki, backup, reload, metryki, API (P0.2c) gotowe; P0.2d planowane |
+| [FEATURE-CATALOG.md](FEATURE-CATALOG.md) | Katalog funkcji 1.x: komendy, uprawnienia, kary, GUI, integracje, tożsamość, Jail — z decyzją docelową. | gotowy: komendy, aliasy, uprawnienia, flagi (P0.2a); kary, szablony, eskalacja, undo, mark, notatki, raporty (P0.2b); GUI, dialogi, książki, integracje, konfiguracje, języki, backup, reload, metryki, API (P0.2c); tożsamość, IP, Jail (P0.2d) |
 | `PAPER-SPIGOT-DIFF.md` | Klasyfikacja różnic między edycjami Paper i Spigot (kod i zasoby). | planowany (P0.2e–f) |
 | `BRIDGE-ANALYSIS.md` | Ograniczenia PunisherX-Proxy-Bridge i jego zależność od schematu 1.x. | planowany (P0.2g) |
 | `BASELINE.md` | Stan bazowy: wyniki testów, znane błędy, pomiary. | planowany (P0.3a, P0.3c) |
