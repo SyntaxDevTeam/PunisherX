@@ -36,6 +36,22 @@ Kolejność i zadania etapów wynikają z §5–§7 strategii: P0 (przygotowanie
 II (silnik kar, tożsamość, trwałość), III (wspólna moderacja i API), IV (Bukkit, Paper/Folia, Spigot),
 V (proxy), VI (integracja sieciowa), VII (migracja i wydanie).
 
+## Moduły 2.0
+
+Stan po I.1 (szkielet, bez funkcji). Kierunek zależności — §3.2 strategii. Decyzje: SK1-01…SK1-04 w
+[DECISIONS.md](DECISIONS.md#81-skok-i--szkielet-i-kontrakty).
+
+| Moduł | Pakiet | Zależy od | Rola |
+|---|---|---|---|
+| `punisherx-api` | `pl.syntaxdevteam.punisherx.api` | — | Publiczne API (przedpremierowe), Kotlin `explicitApi`, reguły zgodności z Javą (SK1-02). |
+| `punisherx-common` | `pl.syntaxdevteam.punisherx.common` | `punisherx-api` | Wspólne modele wewnętrzne, walidacja, klucze komunikatów. |
+| `punisherx-core` | `pl.syntaxdevteam.punisherx.core` | `punisherx-common` | Jedyna implementacja przypadków użycia; porty platform i trwałości. |
+| `punisherx-paper`, `punisherx-spigot` | `pl.syntaxdevteam.punisher` | — | Edycje 1.x, punkt odniesienia do czasu IV.9. |
+
+Moduły wspólne stosują wtyczkę konwencji `punisherx.kotlin-module` z `buildSrc` (Java 21, ostrzeżenia jako
+błędy, `verifyBytecodeLevel` w `check`) i są zawsze dołączane do buildu. `-Ppunisherx.build.modules`
+wybiera tylko moduły platform.
+
 ## Model gałęzi
 
 ```text

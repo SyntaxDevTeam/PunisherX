@@ -157,10 +157,11 @@ dziedziczyć (§7 strategii: bramki jakości).
 
 | ID | Ostrzeżenie | Źródło | Uwagi dla 2.0 |
 |---|---|---|---|
-| W-B1 | Gradle: `Invocation of Task.project at execution time has been deprecated` (błąd w Gradle 10, niezgodne z configuration cache) | `verifyDatabaseBundle` w root `build.gradle.kts` (`project.name` w `doLast`) | Wspólne reguły budowania (I.1) bez `Task.project` w fazie wykonania. |
-| W-B2 | Gradle: `Configuration.setVisible(boolean)` przestarzałe (usunięcie w Gradle 11) | wtyczka zewnętrzna; skrypty repo nie wywołują `isVisible` | Sprawdzić przy aktualizacji wtyczek w I.1. |
+| W-B1 | Gradle: `Invocation of Task.project at execution time has been deprecated` (błąd w Gradle 10, niezgodne z configuration cache) | `verifyDatabaseBundle` w root `build.gradle.kts` (`project.name` w `doLast`) | Wspólne reguły budowania (I.1) bez `Task.project` w fazie wykonania. **Usunięte w I.1:** nazwa projektu, platforma i wersja Kotlin są przechwytywane w fazie konfiguracji. |
+| W-B2 | Gradle: `Configuration.setVisible(boolean)` przestarzałe (usunięcie w Gradle 11) | wtyczka zewnętrzna; skrypty repo nie wywołują `isVisible` | Sprawdzić przy aktualizacji wtyczek w I.1. **Źródło ustalone w I.1** (`-Dorg.gradle.deprecation.trace=true`): Dokka 2.3.0 (`org.jetbrains.dokka.gradle.internal.GradleUtilsKt.declarable`), stosowana tylko w modułach 1.x. Moduły wspólne 2.0 jej nie używają; wersję Dokki ocenić przy publikacji API (III.6, VII.5). |
 | W-B3 | Kotlin: `'var maxHealth: Double' is deprecated` | `punisherx-paper` `hooks/DiscordBridge.kt:329` | Kod nie przechodzi do 2.0 w tej postaci (panel DscBridgeAPI, decyzja 25). |
 | W-B4 | JVM: `Sharing is only supported for boot loader classes because bootstrap classpath has been appended` | agent Mockito (`-javaagent`) w zadaniu `test` obu edycji | Nieszkodliwe; w 2.0 rozważyć testy core bez agenta Mockito. |
+| W-B5 | Gradle: `Project with path ':punisherx-paper' could not be found in project ':punisherx-spigot'` (build nie startuje) | `-Ppunisherx.build.modules=spigot`: `processResources` Spigota bierze zasoby z `:punisherx-paper:generatePermissionCatalog`. Wykryte w I.1; dotyczy też 1.x (`main`). | Moduł platformy 2.0 nie może zależeć od innego modułu platformy. Wspólny katalog uprawnień trafia do warstwy wspólnej (IV.5). Domyślny build (`all`) działa. |
 
 ## 5. Znane błędy 1.x
 

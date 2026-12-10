@@ -19,7 +19,7 @@ Data zatwierdzenia: 2026-12-10, o ile przy decyzji nie podano innej.
   `Y-xx` — IP, retencja, prywatność, zaufanie; `R-xx` — rozbieżności wobec
   [`../PUNISHERX-2.0-ARCHITECTURE-PL.md`](../PUNISHERX-2.0-ARCHITECTURE-PL.md); `1`…`63` — decyzje
   z inwentaryzacji P0 (numeracja z dokumentów źródłowych, §6); `B-xx` — decyzje ze stanu bazowego (§6.2);
-  `O-xx` — sprawy przekazane do etapów (§7).
+  `O-xx` — sprawy przekazane do etapów (§7); `SK1-xx`, `SK2-xx`, … — decyzje podjęte w skokach realizacji I, II, … (§8).
 - **Zmiana decyzji.** Właściciel może zmienić każdą decyzję komentarzem w PR. Zmiana zatwierdzona później
   (przez właściciela lub przez agenta w kolejnym etapie) dostaje **nowy wpis** z polem „Zastępuje”.
   Stary wpis zostaje i dostaje status „zastąpiona przez …”. Wpisów nie usuwa się.
@@ -557,7 +557,7 @@ w tym dokumencie.
 | ID | Sprawa | Kierunek z rejestru | Etap |
 |---|---|---|---|
 | O-01 | Storage jako moduł `punisherx-storage` czy pakiet | §3.1 strategii przewiduje moduł; rozstrzygnięcie przy pierwszym adapterze. | I.5 |
-| O-02 | Język modułu API (Kotlin/Java) i zależność od biblioteki standardowej Kotlin | API wygodne z Javy, bez konstrukcji tylko dla Kotlina w sygnaturach; jedna tożsamość klas (P-07). | I.1, III.6 |
+| O-02 | Język modułu API (Kotlin/Java) i zależność od biblioteki standardowej Kotlin | API wygodne z Javy, bez konstrukcji tylko dla Kotlina w sygnaturach; jedna tożsamość klas (P-07). | I.1, III.6 — **rozstrzygnięte: SK1-02** |
 | O-03 | Ostateczna składnia komend, nazwy nowych uprawnień i flag | R-06, R-07, R-16, decyzje 1–6. | III.5 |
 | O-04 | Adventure platform dla Spigota czy własny most | Decyzja 41: port komunikatów niezależnie od wyboru. | IV.7 |
 | O-05 | Mechanizm uwierzytelnienia węzłów i kanał żądań do właściciela zakresu | S-03, Y-08. | VI.1 |
@@ -566,8 +566,92 @@ w tym dokumencie.
 | O-08 | Forma narzędzia migracji (komenda w pluginie, osobny program, oba) | S-06, decyzje 59–63. | VII.1 |
 | O-09 | Zakres notatek i zgłoszeń (sieć/serwer) | Decyzja 18. | III.4 |
 
-## 8. Historia zmian
+## 8. Decyzje skoków realizacji
+
+Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwierdzone przez agenta
+(delegacja właściciela 2026-12-09), data przy każdej decyzji.
+
+### 8.1. Skok I — szkielet i kontrakty
+
+#### SK1-01. Wspólne reguły budowania w `buildSrc`
+
+- **Data:** 2026-12-10 (I.1).
+- **Decyzja:** moduły niezależne od platformy (`punisherx-api`, `punisherx-common`, `punisherx-core`, później
+  `punisherx-storage`) stosują jedną wtyczkę konwencji `punisherx.kotlin-module` z `buildSrc`. Wtyczka ustawia
+  `jvmToolchain(21)` (P-02), ostrzeżenia kompilatora jako błędy, JUnit Platform z `kotlin-test` i zadanie
+  `verifyBytecodeLevel` podpięte pod `check`. Zadanie odrzuca klasy z bajtkodem nowszym niż Java 21, także gdy
+  moduł później nadpisze toolchain. Wtyczka Kotlin Gradle ma jedną wersję w całym buildzie: `buildSrc` zależy
+  od `libs.kotlin.gradle.plugin`, a root nie deklaruje już `kotlin.jvm` w `plugins {}`. Moduły 1.x
+  (`kotlin("jvm")` bez wersji) korzystają z tej samej wtyczki. Grupa i wersja wszystkich modułów pochodzą
+  z roota (jedna wersja produktu).
+- **Uzasadnienie:** §6 Skok I („wspólne reguły budowania, jedna wersja produktu”). `buildSrc` trafia na
+  classpath wszystkich skryptów, więc moduły 1.x i 2.0 dostają tę samą klasę wtyczki Kotlin. Kontrola bajtkodu
+  sprawdzona negatywnie: moduł z `jvmToolchain(25)` kończy `check` błędem.
+- **Rozważone alternatywy:** osobny build `build-logic` (`includeBuild`) — odrzucony na teraz: wymaga drugiej
+  deklaracji wtyczki Kotlin dla modułów 1.x albo ryzykuje dwie kopie wtyczki w różnych classloaderach; zaleta
+  (mniejsze unieważnianie konfiguracji) jest mała przy rzadko zmienianych regułach. Do ponownej oceny po
+  usunięciu modułów 1.x (IV.9). Blok `subprojects {}` w roocie — odrzucony: niejawna konfiguracja, która
+  objęłaby też moduły platform o innym celu Java (Velocity, P-02).
+- **Realizacja:** I.1.
+
+#### SK1-02. Język i reguły modułu API (rozstrzyga O-02)
+
+- **Data:** 2026-12-10 (I.1).
+- **Decyzja:** `punisherx-api` jest pisany w Kotlinie w trybie `explicitApi()` (każda publiczna deklaracja ma
+  jawną widoczność i typ). Biblioteka standardowa Kotlin jest zależnością API. Na serwerze dostarcza ją
+  PunisherX, z jedną tożsamością klas (P-07). Publiczne sygnatury API nie zawierają konstrukcji
+  niewygodnych lub niedostępnych z Javy:
+  - funkcji `suspend` ani typów `kotlinx.coroutines`;
+  - klas `value`/`inline` (nazwy metod z sufiksem) ani `kotlin.Result`;
+  - `kotlin.time.Duration` i `kotlin.time.Instant` — używamy `java.time.Duration` i `java.time.Instant`;
+  - typów funkcyjnych Kotlin w miejscach wywołań zwrotnych — używamy `fun interface`;
+  - argumentów domyślnych bez `@JvmOverloads` lub budowniczego;
+  - członków `object`/`companion` bez `@JvmStatic` (lub `@JvmField` dla stałych niebędących `const`);
+  - publicznych `const val` dla wartości zmiennych między wydaniami, bo kompilator wkleja je do kodu integratora.
+
+  Zgodność z Javą potwierdzają testy pisane w Javie w module API (od I.2) i integracja testowa w III.6.
+- **Uzasadnienie:** cały kod PunisherX i SyntaxDevTeam jest w Kotlinie. Drugi język w rdzeniu projektu podnosi
+  koszt utrzymania. Kotlin sam generuje adnotacje `@NotNull`/`@Nullable`, które widzi Java. Powyższe reguły
+  usuwają konstrukcje, które utrudniają użycie API z Javy.
+- **Rozważone alternatywy:** API w Javie (rekordy, klasy zapieczętowane, adnotacje JSpecify) — brak zależności
+  od biblioteki Kotlin dla integratorów, ale drugi język w projekcie, ręczne adnotacje nullowości i inny styl
+  niż reszta kodu; odrzucone. Kotlin bez reguł — odrzucone (§10 strategii: API wygodne z Javy).
+- **Realizacja:** I.1 (tryb `explicitApi`), I.2 (pierwsze typy z testami w Javie), III.6 (integracja Kotlin
+  i Java, ewentualna walidacja ABI).
+
+#### SK1-03. Pakiet główny modułów 2.0
+
+- **Data:** 2026-12-10 (I.1).
+- **Decyzja:** moduły 2.0 używają pakietu `pl.syntaxdevteam.punisherx` (`…punisherx.api`, `…punisherx.common`,
+  `…punisherx.core`; kolejne warstwy analogicznie). Kod 1.x zostaje w `pl.syntaxdevteam.punisher`. Grupa
+  Maven pozostaje `pl.syntaxdevteam.punisher`, a nazwy artefaktów to nazwy modułów (`punisherx-api` itd.).
+- **Uzasadnienie:** do IV.9 moduły 1.x i 2.0 współistnieją, a moduł Paper 1.x ma własne
+  `pl.syntaxdevteam.punisher.api.PunisherXApi`. Osobny pakiet wyklucza kolizje nazw klas na jednym
+  classpath i zostawia stare nazwy dla ewentualnej fasady starego API (O-07, III.7).
+- **Rozważone alternatywy:** ponowne użycie `pl.syntaxdevteam.punisher.api` — odrzucone (kolizja z 1.x, myląca
+  „zgodność” nazw przy niezgodnym API, S-05); zmiana grupy Maven — odrzucona (bez korzyści, rozbija
+  dotychczasowe współrzędne).
+- **Realizacja:** I.1.
+
+#### SK1-04. Moduły wspólne w buildzie i wersja produktu
+
+- **Data:** 2026-12-10 (I.1).
+- **Decyzja:** `punisherx-api`, `punisherx-common` i `punisherx-core` są zawsze dołączane w
+  `settings.gradle.kts`. Właściwość `punisherx.build.modules` wybiera tylko moduły platform. `buildAll` buduje
+  najpierw moduły wspólne, potem włączone platformy. Wersja produktu jest wkompilowana w API
+  (`PunisherXVersion.current`, generowana z wersji roota). Nie jest odczytywana z zasobu ani publikowana
+  jako `const`.
+- **Uzasadnienie:** każda platforma 2.0 zależy od modułów wspólnych, więc nie ma sensu ich wyłączać. Testy
+  modułów wspólnych biegną w każdym buildzie CI. Wartość wkompilowana nie zależy od zasobów, które mogą
+  zgubić się przy pakowaniu.
+- **Rozważone alternatywy:** aliasy `api`/`common`/`core` w `punisherx.build.modules` — odrzucone (możliwość
+  zbudowania platformy bez jej zależności); wersja z zasobu `properties` — odrzucona (ścieżka błędu
+  w czasie działania).
+- **Realizacja:** I.1.
+
+## 9. Historia zmian
 
 | Data | Zmiana |
 |---|---|
 | 2026-12-10 | Utworzenie rejestru (P0.4): S-01…S-10, P-01…P-07, F-01…F-10, Y-01…Y-08, R-01…R-21, decyzje 1–63, B-01…B-05, O-01…O-09. |
+| 2026-12-10 | Skok I, I.1: SK1-01…SK1-04; O-02 rozstrzygnięte przez SK1-02. |
