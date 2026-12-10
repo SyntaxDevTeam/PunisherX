@@ -120,7 +120,10 @@ jobs:
     needs:
     - verify
     - runtime
-    if: ${{ always() && github.event_name == 'push' && needs.verify.result == 'success' && (needs.runtime.result == 'success'
+    # PunisherX 2.0 migration branches (rework/**, agent/**) are built and tested, but never published
+    # to Build Explorer or GitHub prereleases until the migration is finished.
+    if: ${{ always() && github.event_name == 'push' && !startsWith(github.ref_name, 'rework/') && !startsWith(github.ref_name, 'agent/')
+      && needs.verify.result == 'success' && (needs.runtime.result == 'success'
       || (needs.verify.outputs.has_snapshot == 'false' && needs.runtime.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15

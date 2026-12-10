@@ -1,0 +1,42 @@
+# Data-relevant keys of a Paper config.yml after /setjail, /setunjail and /setspawn (JailUtils, Paper writes world + world_key).
+server: "survival"
+database:
+  type: "sqlite"
+  sql:
+    dbname: "database"
+playerCache:
+  storage: "file"
+identity:
+  realm: "fixture"
+  authority: "offline"
+jail:
+  online_time_only: true
+  location:
+    world: "world"
+    world_key: "minecraft:overworld"
+    x: 100.0
+    y: 64.0
+    z: 200.0
+    yaw: 0.0
+    pitch: 0.0
+  radius: 5
+unjail:
+  unjail_location:
+    world: "world"
+    world_key: "minecraft:overworld"
+    x: 0.0
+    y: 64.0
+    z: 0.0
+    yaw: 0.0
+    pitch: 0.0
+  spawn_type_select:
+    set: unjail
+spawn:
+  location:
+    world: "world"
+    world_key: "minecraft:overworld"
+    x: 0.5
+    y: 65.0
+    z: 0.5
+    yaw: 180.0
+    pitch: 0.0

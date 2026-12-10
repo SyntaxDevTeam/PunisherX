@@ -15,6 +15,9 @@ class ContractTests(unittest.TestCase):
     def test_non_snapshot_never_becomes_stable_release(self):
         for value in ('1.0','1.0-DEV','1.0-WIP','1.0-BETA','1.0-RC1'):
             self.assertEqual(pipeline.channel(value),'dev')
+    def test_rework_dev_build_is_published_as_dev_not_snapshot(self):
+        # 2.0 branches publish 2.0.0-DEV to Build Explorer; it must never be routed as a 1.x snapshot or release.
+        self.assertEqual(pipeline.channel('2.0.0-DEV'), 'dev')
     def test_version_set_excludes_other_numbers_and_comments(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)

@@ -13,7 +13,7 @@ plugins {
 }
 
 group = "pl.syntaxdevteam.punisher"
-version = "1.9.1-DEV"
+version = "2.0.0-DEV"
 description = "Advanced punishment system for Minecraft servers with commands like warn, mute, jail, ban, kick and more."
 
 val syntaxCoreVersion = libs.versions.syntaxcore.get()
