@@ -287,7 +287,7 @@ do `main` (BACKPORTS.md). Żadne ustalenie nie zostało jeszcze poprawione w 1.x
 Pomiary z P0.3c: czas startu i zamknięcia, pamięć, koszt obsługi czatu, komend i logowania przy aktywnych
 karach, koszt zapytań bazy i zapisu pamięci IP przy wejściu. To **punkt odniesienia, nie cele**. Strategia
 (§5 P0.3) każe uzgodnić minimalny poziom i margines regresji dopiero po danych bazowych. Zasadę porównania
-proponuje §6.6, formalnie zatwierdza ją P0.4 (DECISIONS.md).
+proponuje §6.6; zatwierdzona w P0.4 jako [DECISIONS.md](DECISIONS.md) B-05.
 
 Liczby zależą od maszyny (§1: 8 vCPU, 22 GB RAM, dysk sieciowy VM w chmurze). Porównywać wolno tylko
 pomiary 1.x i 2.0 wykonane tą samą metodą na tej samej maszynie. Kod 1.x do ponownego pomiaru: `ea0d966`
@@ -459,7 +459,7 @@ z „analizy kodu” na „pomiar”; test współbieżności zostaje w II.1.
 - Opóźnienia sieciowe do zdalnej bazy: MariaDB była lokalna, więc liczby to dolna granica dla bazy w sieci.
 - Ruch rzeczywisty i dane produkcyjne: P0.3d jest zablokowane. Rozkład danych jest syntetyczny.
 
-### 6.6. Proponowana zasada porównania 2.0 z 1.x (do zatwierdzenia w P0.4)
+### 6.6. Proponowana zasada porównania 2.0 z 1.x (zatwierdzona: DECISIONS.md B-05)
 
 - Te same skrypty i scenariusze (§6.1) uruchamiane dla 1.x (`ea0d966`) i 2.0 na tej samej maszynie, w jednej sesji.
 - Bez progów absolutnych. Regresją jest wynik 2.0 gorszy od 1.x w tym samym scenariuszu ponad rozrzut

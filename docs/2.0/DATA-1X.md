@@ -6,7 +6,7 @@ interpretować zapisane wartości. Jest podstawą narzędzia migracji 1.x → 2.
 (Skok I/II). Syntetyczne próbki danych leżą w [`tests/fixtures/1x/`](../../tests/fixtures/1x/README.md).
 
 Dokument opisuje stan faktyczny 1.x, nie docelowy model 2.0. Docelowy model powstaje w Skoku II.
-Decyzje z §11 trafią formalnie do `DECISIONS.md` w P0.4.
+Decyzje z §11 zatwierdzono formalnie w [DECISIONS.md](DECISIONS.md) §6 (P0.4).
 
 ## 0. Punkt odniesienia i metoda
 

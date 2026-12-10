@@ -19,7 +19,7 @@ do użycia produkcyjnego.
 | [BRIDGE-ANALYSIS.md](BRIDGE-ANALYSIS.md) | Ograniczenia PunisherX-Proxy-Bridge i jego zależność od schematu 1.x. | gotowy: kontrakt schematu, zachowanie Velocity/BungeeCord, ograniczenia, pozostałości w 1.x, testy regresji, mieszanie wersji (P0.2g) |
 | [BASELINE.md](BASELINE.md) | Stan bazowy 1.x: wyniki testów obu edycji i bridge, ostrzeżenia buildu, indeks znanych błędów U-1…U-83, pomiary startu, pamięci i kosztu czatu/komend/logowania (surowe wyniki w `baseline/`, narzędzia: `tools/baseline/startup.py`, `BaselineLookupCostTest`). | gotowy (P0.3a, P0.3b, P0.3c) |
 | [DATA-1X.md](DATA-1X.md) | Dane 1.x: schemat SQL wszystkich silników, historia schematu, pliki stanu, format `/prx export`, reguły interpretacji dla migracji (MR-01…MR-16), syntetyczne próbki w [`tests/fixtures/1x/`](../../tests/fixtures/1x/README.md). | gotowy (P0.3b) |
-| `DECISIONS.md` | Rejestr decyzji architektonicznych i biznesowych 2.0 (z uzasadnieniem i alternatywami). | planowany (P0.4) |
+| [DECISIONS.md](DECISIONS.md) | Rejestr decyzji architektonicznych i biznesowych 2.0 (z uzasadnieniem i alternatywami). | gotowy (P0.4); uzupełniany w kolejnych etapach |
 | `BAN-SLICE-REVIEW.md` | Ocena pionowego przekroju BAN. | planowany (Skok II) |
 | `COMMANDS.md` | Ostateczna składnia komend 2.0 i wpisy migracyjne. | planowany (Skok III) |
 | `FINAL-AUDIT.md` | Końcowy audyt przebudowy (§11 strategii). | planowany (Skok VII) |
