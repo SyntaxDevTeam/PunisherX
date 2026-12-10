@@ -1,0 +1,181 @@
+{
+  "paper": {
+    "version": "26.3",
+    "build": 273,
+    "channel": "STABLE",
+    "sha256": "2279e4e07120679c8847eee24565b37494b8189b7fd9f33767a3757f2f041364"
+  },
+  "java": "openjdk version \"25.0.4.1\" 2026-08-18 LTS",
+  "heap": "2G",
+  "plugin_jar": "PunisherX-Paper-2.0.0-DEV.jar",
+  "plugin_sha256": "221e9c89eaf8e1878df6b95add819e1beaf7d4c5e88ba907b5db5f93abc3ab6a",
+  "started": "2026-12-10T03:57:32",
+  "scenarios": {
+    "server-only": {
+      "cold": {
+        "done_reported_s": 12.74,
+        "wall_to_done_s": 17.634,
+        "stop_to_exit_s": 0.42,
+        "heap_used_after_gc_mib": 237.4,
+        "metaspace_used_mib": 129.6,
+        "loaded_classes": 28024,
+        "plugin_init_phase_ms": 316,
+        "library_resolver_lines": 0,
+        "level_ready_to_next_server_line_ms": 131,
+        "fault_lines": []
+      },
+      "warm": {
+        "done_reported_s": {
+          "n": 5,
+          "median": 10.957,
+          "min": 10.9,
+          "max": 11.637
+        },
+        "wall_to_done_s": {
+          "n": 5,
+          "median": 12.182,
+          "min": 12.054,
+          "max": 12.856
+        },
+        "stop_to_exit_s": {
+          "n": 5,
+          "median": 0.429,
+          "min": 0.422,
+          "max": 0.465
+        },
+        "plugin_init_phase_ms": {
+          "n": 5,
+          "median": 310,
+          "min": 290,
+          "max": 351
+        },
+        "library_resolver_lines": {
+          "n": 5,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "level_ready_to_next_server_line_ms": {
+          "n": 5,
+          "median": 145,
+          "min": 129,
+          "max": 160
+        },
+        "enable_span_ms": null,
+        "disable_span_ms": null,
+        "heap_used_after_gc_mib": {
+          "n": 5,
+          "median": 235.7,
+          "min": 234.6,
+          "max": 236.3
+        },
+        "metaspace_used_mib": {
+          "n": 5,
+          "median": 125.7,
+          "min": 125.6,
+          "max": 125.7
+        },
+        "loaded_classes": {
+          "n": 5,
+          "median": 27452,
+          "min": 27432,
+          "max": 27460
+        }
+      },
+      "warm_fault_lines": [],
+      "plugin_log_last_warm": null
+    },
+    "with-plugin": {
+      "cold": {
+        "done_reported_s": 18.501,
+        "wall_to_done_s": 23.013,
+        "stop_to_exit_s": 0.45,
+        "heap_used_after_gc_mib": 245.6,
+        "metaspace_used_mib": 144.5,
+        "loaded_classes": 30545,
+        "plugin_init_phase_ms": 6029,
+        "library_resolver_lines": 128,
+        "level_ready_to_next_server_line_ms": 821,
+        "enable_span_ms": 820,
+        "disable_span_ms": 12,
+        "fault_lines": []
+      },
+      "warm": {
+        "done_reported_s": {
+          "n": 5,
+          "median": 13.538,
+          "min": 13.258,
+          "max": 16.332
+        },
+        "wall_to_done_s": {
+          "n": 5,
+          "median": 14.765,
+          "min": 14.444,
+          "max": 17.514
+        },
+        "stop_to_exit_s": {
+          "n": 5,
+          "median": 0.669,
+          "min": 0.611,
+          "max": 0.717
+        },
+        "plugin_init_phase_ms": {
+          "n": 5,
+          "median": 2004,
+          "min": 1896,
+          "max": 2296
+        },
+        "library_resolver_lines": {
+          "n": 5,
+          "median": 18,
+          "min": 18,
+          "max": 18
+        },
+        "level_ready_to_next_server_line_ms": {
+          "n": 5,
+          "median": 931,
+          "min": 865,
+          "max": 949
+        },
+        "enable_span_ms": {
+          "n": 5,
+          "median": 929,
+          "min": 862,
+          "max": 948
+        },
+        "disable_span_ms": {
+          "n": 5,
+          "median": 223,
+          "min": 197,
+          "max": 286
+        },
+        "heap_used_after_gc_mib": {
+          "n": 5,
+          "median": 243.2,
+          "min": 242.7,
+          "max": 243.5
+        },
+        "metaspace_used_mib": {
+          "n": 5,
+          "median": 139.9,
+          "min": 139.8,
+          "max": 139.9
+        },
+        "loaded_classes": {
+          "n": 5,
+          "median": 29937,
+          "min": 29926,
+          "max": 29948
+        }
+      },
+      "warm_fault_lines": [],
+      "plugin_log_last_warm": [
+        "14497.979 [PunisherX] Loading server plugin PunisherX v2.0.0-DEV",
+        "14498.420 [PunisherX] Enabling PunisherX v2.0.0-DEV",
+        "14499.086 [PunisherX] Loaded \"en\" language file by: SyntaxDevTeam",
+        "14499.145 [PunisherX] Roles: punisherx.role.helper, punisherx.role.moderator, punisherx.role.admin (roles.yml)",
+        "14505.385 [PunisherX] Disabling PunisherX v2.0.0-DEV"
+      ]
+    }
+  }
+}
