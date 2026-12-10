@@ -38,7 +38,7 @@ V (proxy), VI (integracja sieciowa), VII (migracja i wydanie).
 
 ## Moduły 2.0
 
-Stan po I.2 (szkielet i podstawowe pojęcia, bez funkcji). Kierunek zależności — §3.2 strategii. Decyzje: SK1-01…SK1-09 w
+Stan po I.3 (szkielet, podstawowe pojęcia i porty platformowe, bez funkcji). Kierunek zależności — §3.2 strategii. Decyzje: SK1-01…SK1-12 w
 [DECISIONS.md](DECISIONS.md#81-skok-i--szkielet-i-kontrakty).
 
 | Moduł | Pakiet | Zależy od | Rola |
@@ -62,6 +62,23 @@ Podstawowe pojęcia (I.2, decyzje SK1-05…SK1-09):
 | `api.platform` | `CapabilityCatalog`, `PlatformCapability`, `CapabilitySupport`. |
 | `common.message` | `MessageKey`, `Message`, katalog `MessageKeys`. |
 | `common.time` | `DurationText` — odczyt czasu kary w formacie 1.x. |
+
+Porty platformowe w core (I.3, decyzje SK1-10…SK1-12) — pakiet `core.port`:
+
+| Port | Rola |
+|---|---|
+| `PlatformPorts`, `PlatformEnvironment` | Komplet portów przekazywany przez adapter przy starcie; nazwa i wersja platformy, katalog danych, `CapabilityCatalog`. |
+| `PlayerSessions` | Migawka połączonych graczy (`PlayerSession`, `SessionId` nowy przy każdym połączeniu). |
+| `PermissionChecker` | `GRANTED`/`DENIED`/`UNKNOWN` dla gracza i węzła; reguły w core. |
+| `java.time.Clock` | Jedyne źródło czasu core. |
+| `PunishmentStore` | Trwałość kar: zapis idempotentny po `OperationId`, odczyty z wynikiem „nieznane” (`ReadResult`, `WriteResult`). |
+| `PlayerEffects`, `MessageDelivery` | Rozłączenie sesji i komunikaty (`EffectOutcome`); po zapisie decyzji, bez wpływu na nią. |
+| `TaskScheduler` | Wątki platformy: tło, globalnie, dla sesji, zadania cykliczne (Folia w adapterze). |
+| `CoreLogger` | Log pluginu, błędy ze śladem stosu. |
+
+`punisherx-core` publikuje `testFixtures` (`testFixtures(project(":punisherx-core"))`): `TestPlatform` (atrapy
+wszystkich portów), `InMemoryPunishmentStore`, `MutableClock`, `runSuspend` i `PunishmentStoreContract` — zestaw
+testów, który dziedziczy test każdej implementacji magazynu.
 
 ## Model gałęzi
 

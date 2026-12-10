@@ -513,8 +513,8 @@ w kolumnie „Uwagi”. Status każdej pozycji: zatwierdzone przez agenta (deleg
 | 38 | tożsamość | Migracja kont jako operacja core dla wszystkich platform z pełnym zakresem danych. | FEATURE-CATALOG §37 | II.1, III.6 | — |
 | 39 | Jail | Core: kara i zegar; `punisherx-bukkit`: lokalny stan świata w trwałym magazynie; decyzja przed efektem; jedno więzienie na serwer. | FEATURE-CATALOG §37 | IV.2 | R-13. |
 | 40 | parzystość | Żadna edycja nie jest wzorcem; zachowanie wybierane per różnica. | PAPER-SPIGOT-DIFF §7 | II–IV | — |
-| 41 | komunikaty | Model komunikatu i port w common; raportowanie błędów: log zawsze, telemetria opcjonalnie. | PAPER-SPIGOT-DIFF §7 | I.2, I.3, IV.7 | O-04. |
-| 42 | Folia | Wyłącznie przez port synchronizacji; usunięcie `FoliaRunnable`. | PAPER-SPIGOT-DIFF §7 | I.3, IV.8 | — |
+| 41 | komunikaty | Model komunikatu i port w common; raportowanie błędów: log zawsze, telemetria opcjonalnie. | PAPER-SPIGOT-DIFF §7 | I.2, I.3, IV.7 | O-04. Doprecyzowane: SK1-10 (port w core). |
+| 42 | Folia | Wyłącznie przez port synchronizacji; usunięcie `FoliaRunnable`. | PAPER-SPIGOT-DIFF §7 | I.3, IV.8 | Doprecyzowane: SK1-10 („dla lokalizacji” w bukkit). |
 | 43 | możliwości | Katalog możliwości platformy zamiast flag wersji. | PAPER-SPIGOT-DIFF §7 | I.2 | P-03, P-05, S-04. |
 | 44 | dane lokalne | Lokalizacje jako klucz świata + nazwa; migracja czyta oba warianty. | PAPER-SPIGOT-DIFF §7 | IV.2, VII.1 | — |
 | 45 | parzystość | Kontrakty testów dla każdej platformy. | PAPER-SPIGOT-DIFF §7 | I–IV | — |
@@ -764,6 +764,99 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
   w `OperationError` w API — odrzucone (API nie zna plików języków).
 - **Realizacja:** I.2; test zgodności z EN i plikami języków — IV.5.
 
+#### SK1-10. Porty platformowe w core
+
+- **Data:** 2026-12-10 (I.3).
+- **Decyzja:** porty są małymi interfejsami w `punisherx-core`, pakiet `pl.syntaxdevteam.punisherx.core.port`.
+  Adapter platformy przekazuje je razem w jednym obiekcie `PlatformPorts`. Storage (`PunishmentStore`) nie
+  należy do portów platformy, bo składa go produkt obok nich (§3.2: core nie zna implementacji storage).
+
+  | Port | Obszar z §3.3 | Zakres |
+  |---|---|---|
+  | `PlayerSessions` (+ `SessionId`, `PlayerSession`) | tożsamość i sesja | Migawka graczy połączonych z węzłem: po `PlayerId`, `SessionId`, nicku (wiele wyników z różnych realm, decyzja 32), wszyscy. Odczyt bez blokowania. |
+  | `PermissionChecker` (+ `PermissionNode`, `PermissionState`) | uprawnienia | Odpowiedź platformy `GRANTED`/`DENIED`/`UNKNOWN` dla gracza i konkretnego węzła. Bez własnych wieloznaczników, map starych węzłów i przepustek (decyzja 4, U-9). Reguły (konsola, `bypass`, limity) rozstrzyga core. |
+  | `java.time.Clock` | czas | Jedyne źródło czasu core (decyzja 62). Bez własnego interfejsu. |
+  | `PunishmentStore` (+ `ReadResult`, `WriteResult`) | trwałość, odczyt stanu kar | SK1-12. |
+  | `PlayerEffects` (+ `EffectOutcome`) | efekty na graczach | Na razie tylko `disconnect(sesja, powód)`. Efekty świata (teleport Jail) należą do `punisherx-bukkit`. |
+  | `MessageDelivery` (+ `MessageRecipient`) | komunikaty | Wysłanie `Message` do sesji albo konsoli. Odbiorców wg uprawnień (ogłoszenia dla personelu) wybiera core przez `PermissionChecker`. |
+  | `TaskScheduler` (+ `ScheduledTask`) | synchronizacja wątków | `runAsync`, `runGlobal`, `runForSession` (z gałęzią „sesja zakończona”), `scheduleRepeating`. Po wyłączeniu pluginu wyjątek `RejectedExecutionException`, nie ciche porzucenie zadania. |
+  | `CoreLogger` | raportowanie błędów | Log lokalny zawsze ze śladem stosu, telemetria opcjonalnie w adapterze (decyzja 41, Y-07). |
+  | `PlatformEnvironment` | cykl życia | Nazwa i wersja platformy (tylko diagnostyka), katalog danych, `CapabilityCatalog`. Adapter tworzy porty przy włączeniu pluginu, uruchamia core i zatrzymuje go przy wyłączeniu, zanim porty przestaną działać. |
+
+  Doprecyzowania wcześniejszych decyzji:
+  1. **Decyzja 41:** model komunikatu jest w common (SK1-09), a port w core. Port wywołuje wyłącznie core,
+     a adaptery i tak zależą od core. Adventure nie wchodzi do modułów wspólnych. Komponenty buduje adapter
+     (Paper/Velocity natywnie, Spigot/BungeeCord przez most, O-04).
+  2. **Decyzja 42:** port synchronizacji w core ma operacje „asynchronicznie”, „globalnie” i „dla gracza”
+     (po `SessionId`). Operacja „dla lokalizacji” dotyczy świata gry, więc trafia do warstwy
+     `punisherx-bukkit` (IV.2/IV.8), a nie do core, które nie zna świata (§3.1).
+  3. **„Synchronizacja” z §3.3 w znaczeniu sieciowym** (powiadomienia między węzłami) nie ma jeszcze portu.
+     Kontrakt powstaje w VI.1/VI.2 razem z pierwszym nadawcą i odbiorcą, bo powiadomienia tylko
+     przyspieszają uzgadnianie z bazy (F-08, decyzja 57), a projekt transportu bez przypadku użycia byłby
+     „na zapas” (§3.1).
+  4. Każdy efekt jest adresowany do `SessionId`, nowego przy każdym połączeniu. Efekt dla zakończonej sesji
+     daje `SESSION_ENDED` i nie dotyka następnego połączenia tego samego gracza (F-07, R-08).
+- **Uzasadnienie:** §3.3 strategii (małe kontrakty w naturalnych punktach wymiany platformy), test zdrowej
+  abstrakcji: nowa platforma dostarcza `PlatformPorts`, reguły moderacji się nie zmieniają. Odpowiedzi
+  „nieznane” (`PermissionState.UNKNOWN`, `ReadResult.Unavailable`) nie mogą być pomylone z „brak” (U-14).
+- **Rozważone alternatywy:** jeden szeroki interfejs `Platform` — odrzucony (każdy test i adapter zależy od
+  wszystkiego). Porty w common — odrzucone, bo common nie zawiera decyzji, a porty istnieją tylko dla core.
+  Własny interfejs zegara — odrzucony, bo `java.time.Clock` wystarcza i ma gotowe implementacje testowe.
+  Port uprawnień z regułami węzłów zbiorczych w adapterze — odrzucony (rozbieżności Paper/Spigot, U-9).
+  Odbiorca „wszyscy z uprawnieniem” w porcie komunikatów — odrzucony, bo reguła widoczności (Y-05, decyzja 24)
+  należy do core.
+- **Realizacja:** I.3; implementacja Paper — I.6, Spigot — IV.7, proxy — V.2/V.4, Folia — IV.8. Odczyt kont
+  offline i autorytet tożsamości — II.1.
+
+#### SK1-11. Model wykonania portów
+
+- **Data:** 2026-12-10 (I.3).
+- **Decyzja:**
+  1. Porty z możliwym I/O lub zmianą wątku (`PunishmentStore`, `PermissionChecker`, `PlayerEffects`,
+     `MessageDelivery`) mają funkcje `suspend` (R-20). Adapter wraca z funkcji po zakończeniu próby.
+     Przełączenie na wątek platformy (region gracza na Folii) jest sprawą adaptera.
+  2. Porty odczytu z pamięci (`PlayerSessions`, `Clock`) i `CoreLogger` są zwykłymi funkcjami i nie blokują,
+     bo działają w obsłudze czatu i logowania (F-04).
+  3. `TaskScheduler` przyjmuje `Runnable` (semantyka `Executor`). Core zbuduje na nim własny dyspozytor,
+     więc kontrakt nie wiąże adapterów z biblioteką korutyn.
+  4. Sygnatury portów nie zawierają typów `kotlinx.coroutines`. Biblioteka korutyn dochodzi do core
+     z pierwszym przypadkiem użycia, który jej wymaga (II.2: limity czasu, F-06), bez zmiany portów.
+  5. Błędy trwałości, efektów i dostarczenia są wynikiem (`ReadResult`, `WriteResult`, `EffectOutcome`),
+     nie wyjątkiem. Wyjątek z adaptera core traktuje jak `FAILED`/`Unavailable` (II.2).
+- **Uzasadnienie:** R-20 (wewnętrznie `suspend`, bez `GlobalScope`/`commonPool`), F-04 (czat bez SQL
+  i bez czekania), F-05/F-06 (wynik zapisu musi rozróżniać „nie zapisano” i „nie wiadomo”).
+- **Rozważone alternatywy:** `CompletableFuture` w portach — odrzucone, bo wewnątrz core obowiązuje `suspend`
+  (R-20), a `CompletionStage` zostaje dla publicznego API (III.6). Dodanie `kotlinx-coroutines` już
+  w I.3 — odrzucone, bo żadna funkcja jeszcze go nie potrzebuje, a testy wywołują porty helperem
+  `runSuspend` z biblioteki standardowej. Wyjątki zamiast wyników — odrzucone (łatwo pominąć „nieznane”).
+- **Realizacja:** I.3; dyspozytor i limity czasu — II.2.
+
+#### SK1-12. Port trwałości kar i wspólny kontrakt testów
+
+- **Data:** 2026-12-10 (I.3).
+- **Decyzja:**
+  1. `PunishmentStore`: `insert(kara, OperationId)`, `findById`, `findByOperation`, `findActive(cel, chwila)`.
+     Cofanie, historia i zmiana powodu dochodzą w II.2/II.7 razem z przypadkami użycia.
+  2. `ReadResult` = `Found` (także „nic nie znaleziono”: `null`/pusta lista) albo `Unavailable` (stan nieznany).
+     `WriteResult` = `Written`, `AlreadyWritten` (ta sama operacja zapisana wcześniej; zwraca zapisany wtedy
+     wiersz, nic nowego nie powstaje), `NotWritten`, `Unknown` (F-06). Tekst wyniku zawiera tylko nazwę klasy
+     przyczyny, bez komunikatu błędu (Y-03: komunikaty JDBC mogą zawierać adres i dane połączenia).
+  3. `findActive` zwraca kary dokładnie tego celu, niewygasłe w podanej chwili (`expiresAt` puste albo
+     późniejsze), bez porównania `issuedAt` z chwilą (decyzja 54), bez KICK, ze wszystkich zakresów (zakres
+     ocenia core), wszystkie kary tego samego typu (decyzja 12). Kolejność: `issuedAt`, potem tekst
+     identyfikatora (ten sam porządek co bajty UUID bez znaku, możliwy w SQL).
+  4. Moduł core publikuje `testFixtures` (wtyczka `java-test-fixtures`): `PunishmentStoreContract` (zestaw
+     testów, który dziedziczy test każdej implementacji), `InMemoryPunishmentStore` z symulacją awarii,
+     atrapy pozostałych portów, `MutableClock`, `runSuspend` i `TestPlatform`, czyli platformę z samych
+     atrap do testów core bez Minecrafta. Adapter SQLite (I.5) i kolejne silniki uruchamiają ten sam zestaw.
+- **Uzasadnienie:** decyzje 9, 10, 12, 30, 45, 54; F-05, F-06; §3.4 strategii (ponowienie nie tworzy drugiej
+  kary). Wspólny kontrakt testów gwarantuje, że atrapa w testach core zachowuje się jak prawdziwy magazyn.
+- **Rozważone alternatywy:** atrapy w każdym module testów osobno — odrzucone (rozjazd z kontraktem). Filtr
+  `issuedAt <= chwila` jak w 1.x/bridge — odrzucone (decyzja 54). Idempotencja w core zamiast w magazynie —
+  odrzucone, bo tylko transakcja magazynu chroni przed wyścigiem dwóch węzłów. Sortowanie po `UUID.compareTo` —
+  odrzucone (porównanie ze znakiem, niezgodne z porządkiem w SQL).
+- **Realizacja:** I.3; implementacja SQLite — I.5; kolejne operacje i silniki — II.2, II.7, VII.2.
+
 ## 9. Historia zmian
 
 | Data | Zmiana |
@@ -771,3 +864,4 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 | 2026-12-10 | Utworzenie rejestru (P0.4): S-01…S-10, P-01…P-07, F-01…F-10, Y-01…Y-08, R-01…R-21, decyzje 1–63, B-01…B-05, O-01…O-09. |
 | 2026-12-10 | Skok I, I.1: SK1-01…SK1-04; O-02 rozstrzygnięte przez SK1-02. |
 | 2026-12-10 | I.2: SK1-05…SK1-09 (podstawowe pojęcia, czas kary, wynik operacji, katalog możliwości, klucze komunikatów). |
+| 2026-12-10 | I.3: SK1-10…SK1-12 (porty platformowe, model wykonania portów, port trwałości i kontrakt testów); doprecyzowanie decyzji 41 i 42. |
