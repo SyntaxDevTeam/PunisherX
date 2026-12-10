@@ -14,6 +14,14 @@ plugins {
 
 rootProject.name = "PunisherX"
 
+// Platform-independent 2.0 modules. Every platform module builds on them, so they are always included.
+private val sharedModules = listOf(
+    "punisherx-api",
+    "punisherx-common",
+    "punisherx-core",
+)
+
+// Platform modules selectable with -Ppunisherx.build.modules=<alias,...> (default: all).
 private val availableModules = linkedMapOf(
     "paper" to "punisherx-paper",
     "spigot" to "punisherx-spigot",
@@ -64,7 +72,9 @@ private fun resolveEnabledModules(): Set<String> {
 }
 
 val enabledModules = resolveEnabledModules()
-logger.lifecycle("PunisherX enabled build modules: ${enabledModules.joinToString(", ")}")
+logger.lifecycle("PunisherX enabled build modules: ${enabledModules.joinToString(", ")} (shared modules always included)")
+
+sharedModules.forEach { include(it) }
 
 enabledModules.forEach { module ->
     include(availableModules.getValue(module))
