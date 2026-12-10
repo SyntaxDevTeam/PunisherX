@@ -12,7 +12,7 @@ testów obu edycji i PunisherX-Proxy-Bridge oraz listę znanych błędów 1.x. N
 | §1–§5 | Punkt odniesienia, wyniki testów, ostrzeżenia buildu, znane błędy | P0.3a | gotowa |
 | §6 | Pomiary bazowe (czas startu, koszt czatu i logowania przy aktywnych karach) | P0.3c | planowana |
 
-Schemat danych 1.x i syntetyczne próbki danych opisuje osobne zadanie P0.3b (`tests/fixtures/1x/`).
+Schemat danych 1.x i syntetyczne próbki danych opisuje [DATA-1X.md](DATA-1X.md) (P0.3b, próbki w `tests/fixtures/1x/`).
 
 ## 1. Punkt odniesienia i środowisko
 
@@ -67,6 +67,11 @@ Liczby z §3 policzono z raportów JUnit XML (`*/build/test-results/test/*.xml`)
 trwał 1 min 10 s, bridge 12 s.
 ² `MySqlMigrationContractTest` jest pomijany bez zmiennej `PUNISHERX_TEST_MYSQL_URL`; zaliczony osobnym
 przebiegiem z jednorazową MariaDB (wiersz trzeci).
+
+**Testy dodane na gałęzi 2.0 (poza stanem bazowym).** P0.3b dodał `Legacy1xFixtureTest` w obu edycjach
+(po 5 testów), który pilnuje próbek `tests/fixtures/1x/` kodem 1.x ([DATA-1X.md §9](DATA-1X.md)). Od tego
+commitu pełny przebieg daje Paper 65 klas / 319 testów i Spigot 33 / 202. Liczby w tabeli powyżej dotyczą
+kodu `ea0d966` i się nie zmieniają.
 
 **Stabilność.** Testy Paper uruchomiono cztery razy (`--rerun-tasks`), Spigot dwa razy — za każdym razem
 te same liczby, bez błędów i bez testów niestabilnych.
@@ -131,7 +136,7 @@ Obserwacje:
   kopia MySQL → SQLite → MySQL — **zaliczony**.
 - PostgreSQL i MSSQL deklarowane przez 1.x nie mają żadnego testu na żywej bazie. Testy obejmują dla nich
   tylko przepisywanie dialektu SQL bez połączenia, np. `LIMIT/OFFSET` dla MSSQL w `SyntaxDbMigrationTest`.
-  Opis schematu dla wszystkich silników: P0.3b.
+  Opis schematu dla wszystkich silników: [DATA-1X.md](DATA-1X.md).
 - **Sonda U-70** (tymczasowy test, usunięty przed commitem): `PunisherDatabaseSchema.create` na pustej bazie
   MariaDB tworzy `punishments.uuid` i `punishmenthistory.uuid` jako `varchar(36)`. Wstawienie wiersza BANIP z
   `2001:db8::1` (11 znaków) się udaje. Z `2a01:4f8:c17:1a2b:3c4d:5e6f:7a8b:9c0d` (37 znaków) kończy się
@@ -174,10 +179,10 @@ Pełny opis, dowody i „Wymaganie 2.0” każdego ustalenia są w dokumentach �
    ma najpierw odtworzyć problem na atrapie 1.x albo opisać, dlaczego go nie odtworzono.
 5. Jeśli poprawka któregoś błędu pojawi się na `main`, trafia do BACKPORTS.md, a tutaj dopisujemy commit.
 
-**Liczby:** 77 ustaleń (U-1…U-77): 2 krytyczne (U-1, U-2), 7 wysokich (U-12, U-13, U-14, U-41, U-48, U-54,
-U-70), 30 średnich, 38 niskich. Obszar: obie edycje 54, tylko Paper 8, tylko Spigot 6, bridge 6, schemat 1.x
-(z bridge) 2, Spigot i Paper osobno 1. Sondą, skryptem lub narzędziem JDK potwierdzono 14 ustaleń (U-1, U-2, U-4, U-12, U-13, U-40,
-U-54, U-59, U-60, U-65, U-66, U-67, U-70, U-72). Pozostałe pochodzą z analizy kodu, z czego 4 wprost
+**Liczby:** 81 ustaleń (U-1…U-81): 2 krytyczne (U-1, U-2), 7 wysokich (U-12, U-13, U-14, U-41, U-48, U-54,
+U-70), 31 średnich, 41 niskich. Obszar: obie edycje 55, tylko Paper 8, tylko Spigot 6, bridge 6, schemat 1.x 5
+(w tym 2 wspólne z bridge), Spigot i Paper osobno 1. Sondą, skryptem lub narzędziem JDK potwierdzono 16 ustaleń (U-1, U-2, U-4, U-12, U-13, U-40,
+U-54, U-59, U-60, U-65, U-66, U-67, U-70, U-72, U-78, U-79). Pozostałe pochodzą z analizy kodu, z czego 4 wprost
 wymagają testu (U-31, U-43, U-48, U-52).
 
 | ID | Waga | Obszar | Skrót | Potwierdzenie | Źródło |
@@ -259,9 +264,13 @@ wymagają testu (U-31, U-43, U-48, U-52).
 | U-75 | niska | bridge | Komunikaty proxy tylko po angielsku, surowy typ kary. | analiza kodu | [BA §8](BRIDGE-ANALYSIS.md) |
 | U-76 | niska | obie | Martwe pozostałości `bridge_events` w 1.x. | analiza kodu | [BA §8](BRIDGE-ANALYSIS.md) |
 | U-77 | średnia (zakres) | bridge | Bridge tylko z MySQL/MariaDB; inne silniki bez egzekwowania na proxy. | analiza kodu | [BA §8](BRIDGE-ANALYSIS.md) |
+| U-78 | niska | schemat 1.x | Typy kolumn z wersji, która utworzyła tabelę, zostają: bazy z ≤ 1.4 mają `start`/`endTime` tekstowe; SQLite porównuje je tekstowo. | sonda (P0.3b) na SQLite i MariaDB; PostgreSQL do potwierdzenia | [D1X §10](DATA-1X.md) |
+| U-79 | średnia | obie | `reports.filedAt` w SQLite zapisany w UTC, czytany jako czas lokalny (przesunięcie o strefę). | sonda (P0.3b) | [D1X §10](DATA-1X.md) |
+| U-80 | niska | schemat 1.x | Brak kluczy obcych, niespójne typy ID (`INT`/`BIGINT`), możliwe osierocone wiersze. | DDL (P0.3b) | [D1X §10](DATA-1X.md) |
+| U-81 | niska | schemat 1.x | W 1.5–1.8 ID dla SQL Server w składni MySQL — instalacje MSSQL prawdopodobnie dopiero od 1.9. | analiza kodu; do potwierdzenia | [D1X §10](DATA-1X.md) |
 
 Skróty źródeł: FC — [FEATURE-CATALOG.md](FEATURE-CATALOG.md), PSD — [PAPER-SPIGOT-DIFF.md](PAPER-SPIGOT-DIFF.md),
-BA — [BRIDGE-ANALYSIS.md](BRIDGE-ANALYSIS.md). „Sonda (P0.2)” oznacza tymczasowy test uruchomiony na kodzie 1.x
+BA — [BRIDGE-ANALYSIS.md](BRIDGE-ANALYSIS.md), D1X — [DATA-1X.md](DATA-1X.md). „Sonda (P0.2)” oznacza tymczasowy test uruchomiony na kodzie 1.x
 i usunięty przed commitem (opis w dokumencie źródłowym).
 
 ### 5.1. Zgłoszone właścicielowi jako kandydaci do poprawki w 1.x

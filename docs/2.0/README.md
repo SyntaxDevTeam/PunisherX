@@ -17,7 +17,8 @@ do użycia produkcyjnego.
 | [FEATURE-CATALOG.md](FEATURE-CATALOG.md) | Katalog funkcji 1.x: komendy, uprawnienia, kary, GUI, integracje, tożsamość, Jail — z decyzją docelową. | gotowy: komendy, aliasy, uprawnienia, flagi (P0.2a); kary, szablony, eskalacja, undo, mark, notatki, raporty (P0.2b); GUI, dialogi, książki, integracje, konfiguracje, języki, backup, reload, metryki, API (P0.2c); tożsamość, IP, Jail (P0.2d) |
 | [PAPER-SPIGOT-DIFF.md](PAPER-SPIGOT-DIFF.md) | Klasyfikacja różnic między edycjami Paper i Spigot (kod i zasoby). | gotowy: kod Kotlin — 98 par i pliki bez odpowiednika (P0.2e); zasoby — konfiguracja, języki, szablony, deskryptory, katalog uprawnień (P0.2f) |
 | [BRIDGE-ANALYSIS.md](BRIDGE-ANALYSIS.md) | Ograniczenia PunisherX-Proxy-Bridge i jego zależność od schematu 1.x. | gotowy: kontrakt schematu, zachowanie Velocity/BungeeCord, ograniczenia, pozostałości w 1.x, testy regresji, mieszanie wersji (P0.2g) |
-| [BASELINE.md](BASELINE.md) | Stan bazowy 1.x: wyniki testów obu edycji i bridge, ostrzeżenia buildu, indeks znanych błędów U-1…U-77, pomiary. | gotowy: testy, ostrzeżenia, znane błędy (P0.3a); pomiary — planowane (P0.3c) |
+| [BASELINE.md](BASELINE.md) | Stan bazowy 1.x: wyniki testów obu edycji i bridge, ostrzeżenia buildu, indeks znanych błędów U-1…U-81, pomiary. | gotowy: testy, ostrzeżenia, znane błędy (P0.3a, P0.3b); pomiary — planowane (P0.3c) |
+| [DATA-1X.md](DATA-1X.md) | Dane 1.x: schemat SQL wszystkich silników, historia schematu, pliki stanu, format `/prx export`, reguły interpretacji dla migracji (MR-01…MR-16), syntetyczne próbki w [`tests/fixtures/1x/`](../../tests/fixtures/1x/README.md). | gotowy (P0.3b) |
 | `DECISIONS.md` | Rejestr decyzji architektonicznych i biznesowych 2.0 (z uzasadnieniem i alternatywami). | planowany (P0.4) |
 | `BAN-SLICE-REVIEW.md` | Ocena pionowego przekroju BAN. | planowany (Skok II) |
 | `COMMANDS.md` | Ostateczna składnia komend 2.0 i wpisy migracyjne. | planowany (Skok III) |
