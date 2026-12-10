@@ -48,7 +48,8 @@ class BanCommand(private var plugin: PunisherX) : BasicCommand {
                     if (punishmentId == null) {
                         plugin.logger.err("Failed to add ban to database for player $player. Using fallback method.")
                         stack.sender.sendMessage(plugin.messageHandler.stringMessageToComponent("error", "db_error"))
-                        val playerProfile = Bukkit.createPlayerProfile(uuid, player)
+                        // The fallback ban needs only the UUID; avoid resolving profile properties via Mojang.
+                        val playerProfile = Bukkit.createPlayerProfile(uuid)
                         val banList: ProfileBanList = Bukkit.getBanList(BanList.Type.PROFILE)
                         val banEndDate = if (gtime != null) Date(System.currentTimeMillis() + plugin.timeHandler.parseTime(gtime) * 1000) else null
                         banList.addBan(playerProfile, reason, banEndDate, stack.sender.name)
