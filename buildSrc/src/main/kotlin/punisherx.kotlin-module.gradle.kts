@@ -35,6 +35,41 @@ val verifyBytecodeLevel = tasks.register<VerifyBytecodeLevel>("verifyBytecodeLev
     maxJavaRelease.set(sharedJavaRelease)
 }
 
+// Platform boundary (strategy §3, quality gate §7, decision SK1-13): no Bukkit, Paper, Spigot, Folia, Velocity,
+// BungeeCord or Adventure in shared modules, and only dependencies towards more stable layers.
+// Captured here: inside the task configuration `path` would be the task path.
+val boundaryModulePath: String = path
+val boundaryProjectRule = PlatformBoundary.allowedProjectDependencies[boundaryModulePath]
+    ?: throw GradleException(
+        "$boundaryModulePath applies punisherx.kotlin-module but has no rule in PlatformBoundary.allowedProjectDependencies"
+    )
+
+val verifyPlatformBoundary = tasks.register<VerifyPlatformBoundary>("verifyPlatformBoundary") {
+    group = "verification"
+    description = "Checks that the module references no platform classes and depends only on allowed modules"
+    modulePath.set(boundaryModulePath)
+    forbiddenPackages.set(PlatformBoundary.forbiddenPackages)
+    forbiddenDependencies.set(PlatformBoundary.forbiddenDependencies)
+    allowedProjectDependencies.set(boundaryProjectRule)
+}
+
+// Every source set counts, including test fixtures that other modules reuse and plain tests:
+// shared modules must build and test without a Minecraft environment (strategy §6, Stage I).
+sourceSets.configureEach {
+    val sourceSet = this
+    verifyPlatformBoundary.configure {
+        classes.from(sourceSet.output.classesDirs)
+        listOf(sourceSet.compileClasspathConfigurationName, sourceSet.runtimeClasspathConfigurationName)
+            .forEach { configurationName ->
+                resolvedDependencies.addAll(
+                    configurations.named(configurationName)
+                        .flatMap { it.incoming.resolutionResult.rootComponent }
+                        .map(PlatformBoundary::describeDependencies)
+                )
+            }
+    }
+}
+
 tasks.named("check") {
-    dependsOn(verifyBytecodeLevel)
+    dependsOn(verifyBytecodeLevel, verifyPlatformBoundary)
 }
