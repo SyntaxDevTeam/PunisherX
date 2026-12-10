@@ -31,7 +31,7 @@ class VersionCheckerSupportTest {
         assertFalse(VersionChecker.isVersionSupported("1.22"))
         assertFalse(VersionChecker.isVersionSupported("26.0"))
         assertFalse(VersionChecker.isVersionSupported("26.3.1"))
-        assertFalse(VersionChecker.isVersionSupported("26.4"))
+        assertFalse(VersionChecker.isVersionSupported("26.5"))
         assertFalse(VersionChecker.isVersionSupported("27.1"))
     }
 }
