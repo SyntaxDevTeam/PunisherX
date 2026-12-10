@@ -38,7 +38,7 @@ V (proxy), VI (integracja sieciowa), VII (migracja i wydanie).
 
 ## Moduły 2.0
 
-Stan po I.1 (szkielet, bez funkcji). Kierunek zależności — §3.2 strategii. Decyzje: SK1-01…SK1-04 w
+Stan po I.2 (szkielet i podstawowe pojęcia, bez funkcji). Kierunek zależności — §3.2 strategii. Decyzje: SK1-01…SK1-09 w
 [DECISIONS.md](DECISIONS.md#81-skok-i--szkielet-i-kontrakty).
 
 | Moduł | Pakiet | Zależy od | Rola |
@@ -51,6 +51,17 @@ Stan po I.1 (szkielet, bez funkcji). Kierunek zależności — §3.2 strategii. 
 Moduły wspólne stosują wtyczkę konwencji `punisherx.kotlin-module` z `buildSrc` (Java 21, ostrzeżenia jako
 błędy, `verifyBytecodeLevel` w `check`) i są zawsze dołączane do buildu. `-Ppunisherx.build.modules`
 wybiera tylko moduły platform.
+
+Podstawowe pojęcia (I.2, decyzje SK1-05…SK1-09):
+
+| Pakiet | Zawartość |
+|---|---|
+| `api.identity` | `Realm`, `PlayerId` (realm + UUID), `IpAddress` (postać kanoniczna), `Actor` (gracz, konsola, akcja automatyczna, integracja). |
+| `api.punishment` | `PunishmentType`, `PunishmentTarget` (konto albo adres), `PunishmentScope` i `ServerId`, `PunishmentDuration`, `PunishmentId`, `Punishment`. |
+| `api.operation` | `OperationResult` (zapisano / odrzucono / wynik nieznany), `OperationError` i `ErrorCode`, `EffectReport`. |
+| `api.platform` | `CapabilityCatalog`, `PlatformCapability`, `CapabilitySupport`. |
+| `common.message` | `MessageKey`, `Message`, katalog `MessageKeys`. |
+| `common.time` | `DurationText` — odczyt czasu kary w formacie 1.x. |
 
 ## Model gałęzi
 

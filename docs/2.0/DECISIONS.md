@@ -649,9 +649,125 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
   w czasie działania).
 - **Realizacja:** I.1.
 
+#### SK1-05. Podstawowe pojęcia: właściciel i postać modeli
+
+- **Data:** 2026-12-10 (I.2).
+- **Decyzja:** publiczne pojęcia mają jednego właściciela — `punisherx-api`: tożsamość (`Realm`, `PlayerId`
+  = realm + UUID, `IpAddress`, `Actor`), kara (`PunishmentType`, `PunishmentTarget`, `PunishmentScope`,
+  `ServerId`, `PunishmentDuration`, `PunishmentId`, `Punishment`), wynik operacji i katalog możliwości.
+  `punisherx-common` dodaje tylko to, czego API nie publikuje: klucze komunikatów i odczyt czasu z tekstu.
+  Postać modeli:
+  - zwykłe klasy z ręcznym `equals`/`hashCode`/`toString`, bez `data class` (generowane `copy` ma argumenty
+    domyślne, a `componentN` wiąże kolejność pól z ABI — SK1-02);
+  - warianty jako klasy zapieczętowane (`PunishmentTarget`, `PunishmentScope`, `Actor`, `OperationResult`).
+    Test w Javie potwierdza wyczerpujący `switch` bez gałęzi `default` (Java 21 widzi je jako `sealed`);
+  - fabryki `of(...)` z `@JvmStatic` walidują dane. Niepoprawne dane od programisty kończą się
+    `IllegalArgumentException`; dane wpisane przez użytkownika czyta common z wynikiem bez wyjątków
+    (`DurationText`);
+  - `Realm` i `ServerId` mają format `identity.realm` z 1.x (`[a-z0-9][a-z0-9_.-]{0,63}`); `network` jest
+    zastrzeżone dla zakresu sieciowego. Zakres serwera obejmuje własny serwer, sieciowy — każdy (TZ-06);
+  - `PunishmentTarget` rozdziela konto i adres (decyzja 56); tylko `BAN_IP` celuje w adres;
+  - `IpAddress` ma jedną postać kanoniczną: adres IPv4 zapisany jako IPv6 (`::ffff:a.b.c.d`) to adres IPv4,
+    strefa IPv6 jest pomijana, tekst IPv6 wg RFC 5952. Powstaje z bajtów lub `InetAddress` bez rozwiązywania
+    nazw. Odczyt adresu wpisanego przez użytkownika należy do II.1 (decyzja 34);
+  - `toString()` kary i celu nie zawiera powodu ani pełnego adresu IP (Y-03). Zawiera identyfikatory i UUID.
+- **Uzasadnienie:** §3.1–§3.2 strategii (API właścicielem modeli publicznych, common ich nie powiela),
+  SK1-02 (wygoda z Javy). Klasy zapieczętowane dają kompilatorowi kontrolę kompletności obsługi
+  w Kotlinie i w Javie.
+- **Rozważone alternatywy:** modele w common z osobnymi kopiami w API — odrzucone (dwie kopie, §3.2);
+  `data class` — odrzucone (powyżej); klasy `value` dla identyfikatorów — odrzucone (SK1-02, nazwy metod
+  z sufiksem w Javie); `String` zamiast `Realm`/`ServerId` — odrzucone (brak walidacji literówek, TZ-06).
+- **Realizacja:** I.2. Rozpoznawanie celu, autorytet tożsamości i odczyt IP z tekstu — II.1; MR-07 (wartości
+  `server` z 1.x spoza formatu) — VII.1.
+
+#### SK1-06. Czas kary
+
+- **Data:** 2026-12-10 (I.2).
+- **Decyzja:**
+  1. `Punishment.expiresAt: Instant?` — `null` oznacza brak wygaśnięcia (bez `-1`). Czas jako `java.time`
+     (decyzja 62, SK1-02).
+  2. KICK jest jedynym typem związanym z sesją (`isSessionBound`). Nie przyjmuje czasu, nie ma `expiresAt`
+     i nigdy nie ogranicza przyszłych połączeń (R-08, decyzja 16).
+  3. `PunishmentDuration` to `Permanent` albo `Temporary` o długości dodatniej i nie większej niż
+     `MAX_LENGTH` = 365 000 dni (ok. 1000 lat).
+  4. `Punishment.isInEffectAt(now)` liczy obowiązywanie tylko z czasu (decyzja 12): od `issuedAt` do `expiresAt`
+     wyłącznie. Cofnięcie dołącza II.7.
+  5. `DurationText` czyta format 1.x (`<liczba><s|m|h|d>`, bez rozróżniania wielkości liter). Tekst w kształcie
+     czasu z wartością niedozwoloną (zero, liczba ujemna, przepełnienie, ponad `MAX_LENGTH`) jest błędem
+     `duration.out-of-range`. Tekst innego kształtu to „nie czas” — komenda traktuje go jako początek powodu.
+- **Uzasadnienie:** R-07 i U-59 (zero, wartości ujemne i przepełnienie są błędem). Górna granica zastępuje
+  przepełnienie jawną odmową i utrzymuje `expiresAt` w zakresie milisekund epoki i typów dat SQL
+  (do roku 9999) dla każdej realnej daty nałożenia. Kara dłuższa niż 1000 lat jest w praktyce bezterminowa.
+- **Zmiana zachowania 1.x (do wpisu migracyjnego w `COMMANDS.md`, III.5):** w 1.x
+  (`PunishmentCommandUtils.parseTimeAndReason`) `0s` dawało karę wygasłą od razu. Każdy argument, którego
+  `TimeHandler.parseTime` nie przyjął, trafiał do powodu, więc powstawała kara **bezterminowa**. Dotyczyło to
+  `-5m` (spoza wzorca) i w Paper liczby powodującej przepełnienie (`NumberFormatException`). W Spigocie
+  przepełnienie dawało błędny czas (U-59). W 2.0 wszystkie te przypadki to błąd. Czasy powyżej 365 000 dni
+  są odrzucane.
+- **Rozważone alternatywy:** brak górnej granicy z kontrolą przepełnienia przy dodawaniu do `issuedAt` —
+  odrzucone (błąd zależny od daty nałożenia i limity typów dat SQL); niższa granica (np. 100 lat) —
+  odrzucone (bez uzasadnienia biznesowego, odrzuca wartości używane w 1.x); `-5m` jako „nie czas” zgodnie
+  z 1.x — odrzucone (literówka tworzy po cichu karę bezterminową).
+- **Realizacja:** I.2; składnia komend i ewentualne nowe jednostki — III.5 (R-07).
+
+#### SK1-07. Wynik operacji i katalog błędów
+
+- **Data:** 2026-12-10 (I.2).
+- **Decyzja:** `OperationResult<T>` ma trzy warianty: `Committed` (decyzja trwale zapisana, z listą
+  `EffectReport` — rodzaj efektu i stan `APPLIED`/`PENDING`/`SKIPPED_SESSION_ENDED`/`FAILED`), `Rejected`
+  (nic nie zapisano, `OperationError` z `ErrorCode`) i `Unknown` (wynik zapisu nieznany, sprawdzenie po
+  `OperationId`, F-06). Nieudany efekt nie zmienia `Committed` w porażkę (F-07). `ErrorCode` to wspólny katalog
+  błędów wszystkich wejść; ponawialne są tylko `NOT_READY` i `STORAGE_UNAVAILABLE`. Szczegóły błędu
+  (`details`) nie zawierają danych z Y-03.
+- **Uzasadnienie:** §3.4 strategii („nie wolno potwierdzić zapisania kary, zanim zapis się powiedzie”, „nie
+  zgłaszać pełnego sukcesu efektu, jeśli zapisano tylko decyzję”), decyzje 9 i 30 („brak” ≠ „błąd”).
+- **Rozważone alternatywy:** jeden enum stanów ze starego planu §11.1 (`ACCEPTED`, `APPLYING`, …) — odrzucone
+  jako typ wyniku: stany pośrednie opisują śledzenie operacji, które dołączy magazyn operacji (II.8);
+  wyjątki zamiast `Rejected` — odrzucone (odmowa jest zwykłym wynikiem, obsługa z Javy). Wariant „czeka na
+  potwierdzenie” (R-10) dochodzi razem z pierwszą operacją, która go wymaga (II.6/III), żeby nie projektować
+  tokenu bez przypadku użycia.
+- **Realizacja:** I.2; śledzenie operacji i idempotencja — II.8.
+
+#### SK1-08. Katalog możliwości platformy
+
+- **Data:** 2026-12-10 (I.2).
+- **Decyzja:** `PlatformCapability` (enum) z trzema poziomami `CapabilitySupport`: `SUPPORTED`, `LIMITED`,
+  `UNSUPPORTED`. Adapter deklaruje każdą możliwość najwyżej raz przy starcie (`CapabilityCatalog.builder()`).
+  Możliwość niezadeklarowana to `UNSUPPORTED`. Pierwszy zestaw: `NATIVE_BRIGADIER`, `DIALOGS`,
+  `INVENTORY_GUI`, `WORLD_EFFECTS`, `REGION_THREADING`, `ASYNC_LOGIN_CHECK` (decyzje 20, 42, 43, P-05)
+  oraz ścieżki MUTE osobno: `MUTE_CHAT`, `MUTE_COMMANDS`, `MUTE_PRIVATE_MESSAGES` (S-04). Nowe pozycje
+  dochodzą razem z funkcją, która ich potrzebuje.
+- **Uzasadnienie:** decyzja 43 (katalog zamiast flag wersji), S-04 (stan per ścieżka, domyślnie
+  „nieobsługiwane”, dopóki test nie wykaże inaczej). Enum daje jedną udokumentowaną listę i kontrolę
+  kompilatora. Pojedyncza deklaracja wykrywa błąd adaptera, zamiast po cichu nadpisywać wartość.
+- **Rozważone alternatywy:** klucze tekstowe — odrzucone (literówki, brak dokumentacji w jednym miejscu);
+  same wartości logiczne — odrzucone (S-04 wymaga stanu „ograniczone”); flagi wersji platformy — odrzucone
+  (decyzja 43).
+- **Realizacja:** I.2; wypełnienie przez adaptery — I.6 (Paper), IV.7 (Spigot), V.2/V.4 (proxy).
+
+#### SK1-09. Klucze komunikatów
+
+- **Data:** 2026-12-10 (I.2).
+- **Decyzja:** `MessageKey` (ścieżka z kropkami, małe litery, cyfry, `_`, `-`) i `Message` (klucz + nazwane
+  argumenty) w `punisherx-common` (decyzja 41). Kod używa kluczy wyłącznie przez stałe katalogu
+  `MessageKeys`. Stałe rejestrują się same przy deklaracji, a powtórzona ścieżka przerywa inicjalizację.
+  `MessageKeys.all` to lista dla kontroli w buildzie. Test sprawdza, że każda stała jest na liście i że każdy
+  `ErrorCode` ma własny klucz (`MessageKeys.forError`, wyczerpujący `when`). Porównanie z plikiem EN
+  (brakujące i nieużywane klucze, decyzja 47) dochodzi z plikami języków 2.0 (IV.5). Klucze 2.0 mają własną
+  przestrzeń nazw (`error.*`, `duration.*`). Przeniesienie tekstów z kluczy 1.x rozstrzyga IV.5.
+- **Uzasadnienie:** decyzje 41 i 47; PAPER-SPIGOT-DIFF U-65/U-66 (klucze używane w kodzie, których brakuje
+  nawet w EN). Błąd API nie niesie klucza komunikatu (API nie zależy od common), więc tłumaczenie błędów
+  ma jedno miejsce.
+- **Rozważone alternatywy:** enum kluczy — odrzucony (setki pozycji w jednym typie bez grupowania; katalog
+  w obiekcie pozwala dzielić stałe na sekcje przy jednej liście `all`); klucze jako literały w kodzie z testem
+  skanującym źródła — odrzucone (kruche, nie wykrywa kluczy budowanych dynamicznie); klucz komunikatu
+  w `OperationError` w API — odrzucone (API nie zna plików języków).
+- **Realizacja:** I.2; test zgodności z EN i plikami języków — IV.5.
+
 ## 9. Historia zmian
 
 | Data | Zmiana |
 |---|---|
 | 2026-12-10 | Utworzenie rejestru (P0.4): S-01…S-10, P-01…P-07, F-01…F-10, Y-01…Y-08, R-01…R-21, decyzje 1–63, B-01…B-05, O-01…O-09. |
 | 2026-12-10 | Skok I, I.1: SK1-01…SK1-04; O-02 rozstrzygnięte przez SK1-02. |
+| 2026-12-10 | I.2: SK1-05…SK1-09 (podstawowe pojęcia, czas kary, wynik operacji, katalog możliwości, klucze komunikatów). |
