@@ -10,6 +10,7 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 import pl.syntaxdevteam.punisher.PunisherX
+import pl.syntaxdevteam.punisher.compatibility.InventoryViewCompat
 import java.util.UUID
 import java.util.IdentityHashMap
 import org.bukkit.inventory.meta.SkullMeta
@@ -41,7 +42,7 @@ abstract class BaseGUI(protected val plugin: PunisherX) : GUI {
                 if (available && generation == plugin.guiRuntime.generation) {
                     plugin.schedulerAdapter.runForPlayer(player, Runnable {
                         if (generation != plugin.guiRuntime.generation || !player.isOnline ||
-                            player.openInventory.topInventory !== gui.inventory) return@Runnable
+                            InventoryViewCompat.getTopInventory(player) !== gui.inventory) return@Runnable
                         val item = gui.inventory.getItem(head.slot) ?: return@Runnable
                         val meta = item.itemMeta as? SkullMeta ?: return@Runnable
                         plugin.localPlayerSkins.apply(head.uuid, meta)

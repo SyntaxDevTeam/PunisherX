@@ -14,6 +14,12 @@ class GuiArchitectureTest {
             val dir = File(root, "punisherx-$module/src/main/kotlin/pl/syntaxdevteam/punisher/gui")
             val files = dir.walkTopDown().filter { it.extension == "kt" }.toList()
             assertTrue(files.size > 20)
+            files.forEach { file ->
+                assertFalse(
+                    Regex("""\.openInventory\s*\.\s*(topInventory|getTopInventory\s*\()""").containsMatchIn(file.readText()),
+                    "${file.name} must use InventoryViewCompat instead of a direct InventoryView call"
+                )
+            }
             files.filter { it.name != "BaseGUI.kt" }.forEach { file ->
                 val text = file.readText()
                 for (forbidden in listOf(".owningPlayer", ".ownerProfile", ".playerProfile", "createPlayerProfile(", "createProfile(", "setOwningPlayer(", "setPlayerProfile(", "setOwnerProfile(", "setOwner(", "gui.open(")) {

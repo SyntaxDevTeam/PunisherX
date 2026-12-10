@@ -42,7 +42,7 @@ abstract class BaseGUI(protected val plugin: PunisherX) : GUI {
                 if (available && generation == plugin.guiRuntime.generation) {
                     plugin.schedulerAdapter.runForPlayer(player, Runnable {
                         if (generation != plugin.guiRuntime.generation || !player.isOnline ||
-                            player.openInventory.topInventory !== gui.inventory) return@Runnable
+                            InventoryViewCompat.getTopInventory(player) !== gui.inventory) return@Runnable
                         val item = gui.inventory.getItem(head.slot) ?: return@Runnable
                         val meta = item.itemMeta as? SkullMeta ?: return@Runnable
                         plugin.localPlayerSkins.apply(head.uuid, meta)
