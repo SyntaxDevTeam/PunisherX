@@ -191,7 +191,7 @@ internal object PunisherIdentityMigrationStore {
             connection.commit()
             return result
         } catch (failure: Throwable) {
-            runCatching { connection.rollback() }
+            val _ = runCatching { connection.rollback() }
             throw failure
         } finally {
             connection.autoCommit = autoCommit

@@ -136,8 +136,10 @@ class GuiPunishmentService(private val plugin: PunisherX) {
                     return@Runnable
                 }
                 if (punishment.type.equals("JAIL", true)) {
-                    if (!remainingJails) runCatching {
-                        plugin.cache.removePunishment(UUID.fromString(punishment.uuid), removeDatabase = false)
+                    if (!remainingJails) {
+                        val _ = runCatching {
+                            plugin.cache.removePunishment(UUID.fromString(punishment.uuid), removeDatabase = false)
+                        }
                     }
                 }
                 operator.sendMessage(plugin.messageHandler.miniMessageFormat("<green>Removed ${punishment.type} #${punishment.id} from ${punishment.name}.</green>"))

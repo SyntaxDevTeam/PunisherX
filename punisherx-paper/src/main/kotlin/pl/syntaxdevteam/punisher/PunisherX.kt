@@ -186,12 +186,12 @@ class PunisherX : JavaPlugin(), Listener {
         HandlerList.unregisterAll(this as Plugin)
         cancelPluginTasks()
         server.servicesManager.unregisterAll(this)
-        runCatching { fastStatsBridge.shutdown() }
+        val _ = runCatching { fastStatsBridge.shutdown() }
         if (::pluginInitializer.isInitialized) {
             pluginInitializer.onDisable()
         }
         if (this::proxyBridgeMessenger.isInitialized) {
-            runCatching { proxyBridgeMessenger.unregisterChannel() }
+            val _ = runCatching { proxyBridgeMessenger.unregisterChannel() }
         }
     }
 
@@ -270,7 +270,7 @@ class PunisherX : JavaPlugin(), Listener {
         cancelPluginTasks()
         guiRuntime.reset()
         pluginInitializer.onDisable()
-        runCatching { proxyBridgeMessenger.unregisterChannel() }
+        val _ = runCatching { proxyBridgeMessenger.unregisterChannel() }
         reloadConfig()
         initializePlugin()
     }

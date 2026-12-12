@@ -22,7 +22,6 @@ The Velocity and BungeeCord bridges live in the separate [PunisherX-Proxy-Bridge
 * Muted players can no longer get around blocked chat commands by changing letter case or adding a plugin prefix. The block also handles multi-word commands such as `/p msg`.
 * DiscordSRV now respects active mutes and jail chat restrictions when relaying messages from Minecraft.
 * Fixed places where player IP addresses could still appear despite privacy settings, including punishment history and staff menus. Setting a jail location in the panel also keeps the existing radius.
-* If saving a ban from `/ban` or a template fails, the server can apply the fallback ban without looking up the player with Mojang.
 
 ### Before you update
 

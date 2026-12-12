@@ -70,9 +70,9 @@ class PluginInitializer(private val plugin: PunisherX) {
         runCatching { discordSrvChatHook?.unregister() }
             .onFailure { plugin.logger.warning("Failed to unregister DiscordSRV chat hook: ${it.message}") }
         discordSrvChatHook = null
-        runCatching { plugin.onlinePunishmentWatcher.stop() }
-        runCatching { plugin.punishmentActionBarNotifier.stop() }
-        runCatching { plugin.server.servicesManager.unregister(PunisherXApi::class.java, plugin.punisherXApi) }
+        val _ = runCatching { plugin.onlinePunishmentWatcher.stop() }
+        val _ = runCatching { plugin.punishmentActionBarNotifier.stop() }
+        val _ = runCatching { plugin.server.servicesManager.unregister(PunisherXApi::class.java, plugin.punisherXApi) }
         databaseHandler?.closeConnection()
         plugin.logger.err(plugin.pluginMeta.name + " " + plugin.pluginMeta.version + " has been disabled ☹️")
     }

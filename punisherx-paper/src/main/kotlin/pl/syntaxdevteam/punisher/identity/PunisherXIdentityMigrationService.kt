@@ -50,10 +50,10 @@ class PunisherXIdentityMigrationService(private val plugin: PunisherX) {
                 inspection.legacyEvidence,
             )
         } catch (failure: Throwable) {
-            if (jailMigrated) runCatching { plugin.cache.rollbackIdentityCache(migrationId) }
-            if (ipMigrated) runCatching { plugin.playerIPManager.rollbackIdentityCache(migrationId) }
+            if (jailMigrated) { val _ = runCatching { plugin.cache.rollbackIdentityCache(migrationId) } }
+            if (ipMigrated) { val _ = runCatching { plugin.playerIPManager.rollbackIdentityCache(migrationId) } }
             if (databaseMigrated) {
-                runCatching {
+                val _ = runCatching {
                     plugin.databaseHandler.rollbackIdentityMigration(migrationId, sourceUuid, targetUuid)
                 }
             }

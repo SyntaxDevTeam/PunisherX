@@ -1,7 +1,6 @@
 package pl.syntaxdevteam.punisher
 
-import org.bukkit.Bukkit
-import pl.syntaxdevteam.core.permission.RoleBundles
+import org.bukkit.command.CommandSender
 import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.event.HandlerList
 import org.bukkit.event.Listener
@@ -9,12 +8,14 @@ import org.bukkit.plugin.Plugin
 import pl.syntaxdevteam.core.SyntaxCore
 import pl.syntaxdevteam.core.logging.Logger
 import pl.syntaxdevteam.core.manager.PluginManagerX
+import pl.syntaxdevteam.core.permission.RoleBundles
 import pl.syntaxdevteam.core.stats.StatsCollector
 import pl.syntaxdevteam.core.tools.UUIDManager
 import pl.syntaxdevteam.core.update.GitHubSource
 import pl.syntaxdevteam.core.update.ModrinthSource
 import pl.syntaxdevteam.punisher.api.PunisherXApi
 import pl.syntaxdevteam.punisher.basic.*
+import pl.syntaxdevteam.punisher.books.BookManager
 import pl.syntaxdevteam.punisher.bridge.OnlinePunishmentWatcher
 import pl.syntaxdevteam.punisher.bridge.ProxyBridgeMessenger
 import pl.syntaxdevteam.punisher.commands.CommandManager
@@ -24,38 +25,33 @@ import pl.syntaxdevteam.punisher.common.PunishmentActionExecutor
 import pl.syntaxdevteam.punisher.compatibility.VersionChecker
 import pl.syntaxdevteam.punisher.compatibility.VersionCompatibility
 import pl.syntaxdevteam.punisher.compatibility.platform.SchedulerAdapter
-import pl.syntaxdevteam.punisher.config.ConfigurationValidationException
 import pl.syntaxdevteam.punisher.config.ConfigurationPreflight
+import pl.syntaxdevteam.punisher.config.ConfigurationValidationException
 import pl.syntaxdevteam.punisher.config.ConfigurationValidationReport
-import pl.syntaxdevteam.punisher.databases.*
+import pl.syntaxdevteam.punisher.databases.DatabaseHandler
 import pl.syntaxdevteam.punisher.gui.GuiPunishmentService
+import pl.syntaxdevteam.punisher.gui.GuiRuntime
 import pl.syntaxdevteam.punisher.gui.GuiSearchService
 import pl.syntaxdevteam.punisher.gui.materials.GuiMaterialResolver
 import pl.syntaxdevteam.punisher.hooks.DiscordBridge
 import pl.syntaxdevteam.punisher.hooks.DiscordWebhook
 import pl.syntaxdevteam.punisher.hooks.HookHandler
+import pl.syntaxdevteam.punisher.identity.*
 import pl.syntaxdevteam.punisher.inits.loader.SpigotPluginBootstrap
 import pl.syntaxdevteam.punisher.listeners.PlayerJoinListener
-import pl.syntaxdevteam.punisher.loader.PluginRegistrations
 import pl.syntaxdevteam.punisher.loader.PluginInitializer
-import pl.syntaxdevteam.punisher.players.*
+import pl.syntaxdevteam.punisher.loader.PluginRegistrations
+import pl.syntaxdevteam.punisher.messages.PunisherMessages
+import pl.syntaxdevteam.punisher.players.GeoIPHandler
+import pl.syntaxdevteam.punisher.players.LocalPlayerSkins
+import pl.syntaxdevteam.punisher.players.PlayerIPManager
 import pl.syntaxdevteam.punisher.reports.ReportService
 import pl.syntaxdevteam.punisher.stats.FastStatsBridge
 import pl.syntaxdevteam.punisher.teleport.SafeTeleportService
 import pl.syntaxdevteam.punisher.templates.PunishTemplateManager
-import java.util.UUID
-import java.util.logging.Level
 import java.io.File
-import org.bukkit.command.CommandSender
-import pl.syntaxdevteam.punisher.books.BookManager
-import pl.syntaxdevteam.punisher.gui.GuiRuntime
-import pl.syntaxdevteam.punisher.identity.IdentityNotResolvedException
-import pl.syntaxdevteam.punisher.identity.IdentityResolution
-import pl.syntaxdevteam.punisher.identity.IdentitySettings
-import pl.syntaxdevteam.punisher.identity.LegacyPlayerNames
-import pl.syntaxdevteam.punisher.identity.PlayerIdentity
-import pl.syntaxdevteam.punisher.identity.PlayerIdentityDirectory
-import pl.syntaxdevteam.punisher.messages.PunisherMessages
+import java.util.*
+import java.util.logging.Level
 
 class PunisherX : SpigotPluginBootstrap(), Listener {
     private val fastStatsBridge: FastStatsBridge by lazy {
@@ -140,9 +136,9 @@ class PunisherX : SpigotPluginBootstrap(), Listener {
         // preserve a broken translation and start on its bundled in-memory fallback.
         val startupValidation = validateConfiguration(includeLanguageFiles = false)
         if (!startupValidation.valid) {
-            startupValidation.issues.forEach { issue ->
+            startupValidation.issues.forEach { (val file1 = file, val error) ->
                 super.getLogger().severe(
-                    "[Config validation] ${startupValidation.relativePath(issue.file)}: ${issue.error}"
+                    "[Config validation] ${startupValidation.relativePath(file1)}: $error"
                 )
             }
             super.getLogger().severe("PunisherX startup aborted. No existing configuration was migrated. Fix the reported settings and restart the server.")
@@ -166,8 +162,8 @@ class PunisherX : SpigotPluginBootstrap(), Listener {
     fun onReload() {
         val validation = validateConfiguration()
         if (!validation.valid) {
-            validation.issues.forEach { issue ->
-                logger.err("[Config validation] ${validation.relativePath(issue.file)}: ${issue.error}")
+            validation.issues.forEach { (val file1 = file, val error) ->
+                logger.err("[Config validation] ${validation.relativePath(file1)}: $error")
             }
             throw ConfigurationValidationException(
                 "Reload aborted before applying changes: ${validation.compactMessage()}"
@@ -189,12 +185,12 @@ class PunisherX : SpigotPluginBootstrap(), Listener {
         HandlerList.unregisterAll(this as Plugin)
         cancelPluginTasks()
         server.servicesManager.unregisterAll(this)
-        runCatching { fastStatsBridge.shutdown() }
+        val _ = runCatching { fastStatsBridge.shutdown() }
         if (::pluginInitializer.isInitialized) {
             pluginInitializer.onDisable()
         }
         if (this::proxyBridgeMessenger.isInitialized) {
-            runCatching { proxyBridgeMessenger.unregisterChannel() }
+            val _ = runCatching { proxyBridgeMessenger.unregisterChannel() }
         }
     }
 
@@ -207,11 +203,6 @@ class PunisherX : SpigotPluginBootstrap(), Listener {
 
     val playerIdentities: PlayerIdentityDirectory
         get() = requireNotNull(identityDirectory) { "Identity directory is not initialized" }
-
-    fun resetPlayerIdentities() {
-        resetPlayerIdentities(IdentitySettings.create(
-            config.getString("identity.realm"), config.getString("identity.authority"), server.onlineMode))
-    }
 
     fun resetPlayerIdentities(settings: IdentitySettings) {
         legacyPlayerNames = LegacyPlayerNames(server) {
@@ -262,19 +253,12 @@ class PunisherX : SpigotPluginBootstrap(), Listener {
         }
     }
 
-    /** Resolve explicit UUIDs and names supported by server join or player records. */
-    fun resolvePlayerUuid(identifier: String): UUID =
-        when (val result = resolvePlayerIdentity(identifier)) {
-            is IdentityResolution.Resolved -> result.identity.uuid
-            else -> throw IdentityNotResolvedException(result)
-        }
-
     private fun reloadMyConfig() {
         PluginRegistrations.unregisterForReload(this)
         cancelPluginTasks()
         guiRuntime.reset()
         pluginInitializer.onDisable()
-        runCatching { proxyBridgeMessenger.unregisterChannel() }
+        val _ = runCatching { proxyBridgeMessenger.unregisterChannel() }
         reloadConfig()
         initializePlugin()
     }
@@ -302,7 +286,7 @@ class PunisherX : SpigotPluginBootstrap(), Listener {
         messageHandler.stringMessageToStringNoPrefix("GUI", "PunisherMain.serwerInfo.name")
 
     fun reportError(throwable: Throwable) {
-        runCatching { fastStatsBridge.trackError(throwable) }
+        val _ = runCatching { fastStatsBridge.trackError(throwable) }
         super.getLogger().log(Level.SEVERE, throwable.message, throwable)
     }
 }
