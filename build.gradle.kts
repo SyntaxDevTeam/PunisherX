@@ -61,6 +61,7 @@ tasks.register("buildAll") {
         ":punisherx-api",
         ":punisherx-common",
         ":punisherx-core",
+        ":punisherx-storage",
         ":punisherx-paper",
         ":punisherx-spigot",
     ).filter { findProject(it) != null }

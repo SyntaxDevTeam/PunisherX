@@ -19,6 +19,7 @@ private val sharedModules = listOf(
     "punisherx-api",
     "punisherx-common",
     "punisherx-core",
+    "punisherx-storage",
 )
 
 // Platform modules selectable with -Ppunisherx.build.modules=<alias,...> (default: all).

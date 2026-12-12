@@ -874,6 +874,30 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
   grep po importach – odrzucone (omija refleksję i zależności); reguły w skryptach modułów – odrzucone.
 - **Realizacja:** I.4; test negatywny: tymczasowe `Class.forName("org.bukkit.Bukkit")` w core → błąd.
 
+#### SK1-14. Adapter trwałości przez SyntaxDB
+
+- **Data:** 2026-12-12 (I.5).
+- **Decyzja:**
+  1. Osobny moduł `punisherx-storage` (zależy od api, core; SyntaxDB tylko `compileOnly` – biblioteki pobiera
+     platforma, jak w Paper/Spigot), klasa `SyntaxDbPunishmentStore(Database, Executor)`. Blokujące JDBC działa na
+     przekazanym `Executor` (bez `kotlinx.coroutines`, wystarczy `suspendCoroutine`); odrzucenie zadania przez
+     executor (zamknięcie) daje `Unavailable`/`NotWritten`.
+  2. Nowe tabele `punisherx_punishments` i `punisherx_operations` (klucz główny = `OperationId`), niezależne od
+     tabel 1.x (migracja danych – VII.1). Typy kolumn przenośne (VARCHAR/BIGINT/TEXT), czas jako epoch ms (precyzja
+     poniżej ms jest tracona przy zapisie; zwrócona kara jest wersją zapisaną). Schemat tworzy `createSchema()`;
+     wersjonowanie migracji schematu dojdzie z II.2.
+  3. `insert` w jednej transakcji: odczyt operacji → `AlreadyWritten`, inaczej wstawienie kary i operacji.
+     Błąd przed zakończeniem instrukcji = `NotWritten` (po sprawdzeniu, czy operację zapisał równoległy węzeł →
+     wtedy `AlreadyWritten`); błąd po wykonaniu instrukcji, czyli przy COMMIT = `Unknown` (F-06).
+     `findActive` wyklucza typy związane z sesją (KICK) w SQL.
+  4. Test `SyntaxDbPunishmentStoreTest` dziedziczy `PunishmentStoreContract` i dodaje przypadki adaptera
+     (aktorzy, adresy, Unicode, brak osieroconej operacji, równoległe powtórzenia, zamknięta baza, zatrzymany executor).
+- **Uzasadnienie:** decyzje 9, 45, R-17; strategia §3.1 (storage tylko trzyma dane); osobny moduł pozwala
+  kontrolować granice (SK1-13) i dodać silniki w VII.2 bez zmian core.
+- **Rozważone alternatywy:** pakiet w core – odrzucone (SyntaxDB wciągnięty do core, granica §3). Mapowanie
+  `Dispatchers.IO` – odrzucone (zależność przed II.2). Rozszerzenie tabel 1.x – odrzucone (inne klucze, brak operacji).
+- **Realizacja:** I.5; walidacja na MySQL/PostgreSQL/MSSQL/MariaDB – VII.2.
+
 ## 9. Historia zmian
 
 | Data | Zmiana |
@@ -883,3 +907,4 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 | 2026-12-10 | I.2: SK1-05…SK1-09 (podstawowe pojęcia, czas kary, wynik operacji, katalog możliwości, klucze komunikatów). |
 | 2026-12-10 | I.3: SK1-10…SK1-12 (porty platformowe, model wykonania portów, port trwałości i kontrakt testów); doprecyzowanie decyzji 41 i 42. |
 | 2026-12-12 | I.4: SK1-13 (automat kontroli granic modułów wspólnych). |
+| 2026-12-12 | I.5: SK1-14 (adapter trwałości przez SyntaxDB, moduł `punisherx-storage`). |
