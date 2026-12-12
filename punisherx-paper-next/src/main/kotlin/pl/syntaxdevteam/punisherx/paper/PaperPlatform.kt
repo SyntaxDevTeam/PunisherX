@@ -7,6 +7,7 @@ import pl.syntaxdevteam.punisherx.api.platform.CapabilityCatalog
 import pl.syntaxdevteam.punisherx.api.platform.CapabilitySupport
 import pl.syntaxdevteam.punisherx.api.platform.PlatformCapability
 import pl.syntaxdevteam.punisherx.common.message.Message
+import pl.syntaxdevteam.punisherx.api.identity.Realm
 import pl.syntaxdevteam.punisherx.core.port.CoreLogger
 import pl.syntaxdevteam.punisherx.core.port.EffectOutcome
 import pl.syntaxdevteam.punisherx.core.port.MessageDelivery
@@ -24,9 +25,9 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
 /** The Paper side of [PlatformPorts]: one object built when the plugin is enabled. */
-class PaperPlatform(private val plugin: Plugin, clock: Clock = Clock.systemUTC()) {
+class PaperPlatform(private val plugin: Plugin, realm: Realm, clock: Clock = Clock.systemUTC()) {
 
-    val sessions = PaperSessions(plugin.server, clock)
+    val sessions = PaperSessions(plugin.server, clock, realm)
     val scheduler = PaperScheduler(plugin, sessions)
 
     val ports = PlatformPorts(

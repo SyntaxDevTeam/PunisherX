@@ -969,6 +969,33 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
   odrzucanie BANIP adresów proxy/pętli – II.6.
 - **Weryfikacja:** `IdentityTextTest` (6), `IdentityPolicyTest` (8), `TargetResolverTest` (9), `InMemoryIdentityObservationsTest` (8, w tym kontrakt).
 
+#### SK2-02. Trwałe wiązanie tożsamości, rejestr nicków w SyntaxDB i start tożsamości w Paper
+
+- **Status:** zatwierdzone przez agenta (delegacja właściciela 2026-12-09). **Data:** 2026-12-12 (II.1b).
+- **Decyzja:**
+  1. Port `IdentityBindingStore` (`load`, `bindIfAbsent`) + kontrakt `IdentityBindingStoreContract` i fałszywka (z symulacją przegranego wyścigu).
+     `core/identity/IdentityStartup.establish` – jedyna procedura startu tożsamości: odczyt wiązania → `IdentityPolicy` → zapis, a przy przegranym
+     wyścigu ponowne `resolve` z wiązaniem zwycięzcy. Błąd odczytu/zapisu → `StorageUnavailable` (start zatrzymany, bez zgadywania domeny, U-14).
+  2. `SyntaxDbIdentityStore` (moduł storage) implementuje oba porty. Wiązanie: jeden wiersz pod stałym kluczem `slot = 1` – o wyścigu decyduje klucz główny
+     (pierwszy zatwierdzony INSERT wygrywa, przegrany odczytuje zwycięzcę). Rejestr: `punisherx_identity_current` (bieżąca nazwa konta; CAS przez
+     `UPDATE … WHERE observed_at <= ?`, więc stan tylko idzie naprzód w czasie) i `punisherx_identity_names` (historia nazw, klucz `name_key` małymi
+     literami, indeks `(realm, name_key)`). Zapis obserwacji jest idempotentny, więc konflikt równoległego pierwszego INSERT jest ponawiany (do 5 prób).
+     Wspólny `OffThread` (wykonanie JDBC na puli) używany też przez `SyntaxDbPunishmentStore`.
+  3. `punisherx-paper-next`: ustawienia `identity.authority`/`identity.realm` z `config.yml` (brak → `auto`); `ForwardingState` z plików serwera:
+     `config/paper-global.yml` `proxies.velocity.enabled` lub `spigot.yml` `settings.bungeecord` = true → `VERIFIED`; oba false → `ABSENT`;
+     brak pliku/klucza lub błąd YAML → `UNKNOWN`. Start czeka na `IdentityStartup` (limit 30 s) i wyłącza wtyczkę przy odrzuceniu; realm sesji
+     pochodzi z kontekstu tożsamości (usunięty lokalny realm `offline` z `PaperSessions`). Obserwacja nicku zapisywana asynchronicznie przy
+     `PlayerJoinEvent` (MONITOR); błąd tylko logowany – rejestr daje podpowiedzi i nie blokuje wejścia. `serverId = null` (Paper nie ma jeszcze id serwera
+     – konfiguracja w Skoku VII), więc domyślny realm offline to `network`.
+- **Uzasadnienie:** TZ-02/TZ-05/TZ-09, decyzje 32–33: jedna domena tożsamości na bazę, nick tylko jako podpowiedź, poprawna kolejność zapisów przy
+  równoległości; reguły zostają w core, adaptery tylko zbierają fakty i przechowują dane.
+- **Rozważone alternatywy:** `INSERT … ON CONFLICT`/`ON DUPLICATE KEY` – odrzucone (składnia zależna od silnika; SyntaxDB obsługuje kilka dialektów);
+  wiązanie jako wiersz w ogólnej tabeli ustawień – odrzucone (brak takiej tabeli w 2.0, osobna tabela jest prostsza w migracji);
+  `Server.spigot().getPaperConfig()` – odrzucone (przestarzałe API, w nowych wersjach niepełne); zapis obserwacji w `AsyncPlayerPreLoginEvent` –
+  odrzucone (wejście może być jeszcze odrzucone, a obserwacja ma potwierdzać faktyczne połączenie).
+- **Weryfikacja:** `IdentityStartupTest` (6), `InMemoryIdentityBindingStoreTest` (4), `SyntaxDbIdentityBindingTest` (7), `SyntaxDbIdentityObservationsTest` (8),
+  `PaperIdentityTest` (4); smoke Paper 1.21.1 – start i zatrzymanie z ustaloną tożsamością.
+
 ## 9. Historia zmian
 
 | Data | Zmiana |
@@ -982,3 +1009,4 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 | 2026-12-12 | I.6: SK1-15 (usługa `PunisherXCore`, moduł `punisherx-paper-next`, loader bibliotek w Javie). |
 | 2026-12-12 | I.7: SK1-16 (job `next-smoke`, CI dla gałęzi rework). |
 | 2026-12-12 | II.1a: SK2-01 (model tożsamości, autorytetu i rozpoznawania celu w core). |
+| 2026-12-12 | II.1b: SK2-02 (trwałe wiązanie tożsamości, rejestr nicków w SyntaxDB, start tożsamości w Paper). |

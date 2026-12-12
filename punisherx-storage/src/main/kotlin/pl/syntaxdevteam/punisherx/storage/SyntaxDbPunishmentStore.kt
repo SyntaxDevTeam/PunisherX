@@ -19,8 +19,6 @@ import pl.syntaxdevteam.syntaxdb.row.Row
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.Executor
-import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 
 /**
  * [PunishmentStore] over SyntaxDB (decision SK1-14). All blocking JDBC work runs on [executor], never on the
@@ -32,8 +30,10 @@ import kotlin.coroutines.suspendCoroutine
  */
 class SyntaxDbPunishmentStore(
     private val database: Database,
-    private val executor: Executor,
+    executor: Executor,
 ) : PunishmentStore {
+
+    private val offThread = OffThread(executor)
 
     /** Creates the tables when missing. Blocking: call once at startup, off the game thread. */
     fun createSchema() {
@@ -55,16 +55,16 @@ class SyntaxDbPunishmentStore(
     }
 
     override suspend fun insert(punishment: Punishment, operation: OperationId): WriteResult<Punishment> =
-        onExecutor({ WriteResult.NotWritten(it) }) { insertBlocking(punishment, operation) }
+        offThread.run({ WriteResult.NotWritten(it) }) { insertBlocking(punishment, operation) }
 
-    override suspend fun findById(id: PunishmentId): ReadResult<Punishment?> = read {
+    override suspend fun findById(id: PunishmentId): ReadResult<Punishment?> = offThread.read {
         database.query("SELECT * FROM $PUNISHMENTS WHERE id = ?", listOf(id.toString())).firstOrNull()?.toPunishment()
     }
 
     override suspend fun findByOperation(operation: OperationId): ReadResult<Punishment?> =
-        read { findByOperationBlocking(operation) }
+        offThread.read { findByOperationBlocking(operation) }
 
-    override suspend fun findActive(target: PunishmentTarget, at: Instant): ReadResult<List<Punishment>> = read {
+    override suspend fun findActive(target: PunishmentTarget, at: Instant): ReadResult<List<Punishment>> = offThread.read {
         val (realm, value) = target.columns()
         val sessionBound = PunishmentType.entries.filter { it.isSessionBound }.map { it.name }
         val exclusion = if (sessionBound.isEmpty()) "" else "AND type NOT IN (${sessionBound.joinToString(",") { "?" }})"
@@ -112,23 +112,6 @@ class SyntaxDbPunishmentStore(
 
     private fun findByOperationBlocking(operation: OperationId): Punishment? =
         database.query(FIND_BY_OPERATION, listOf(operation.toString())).firstOrNull()?.toPunishment()
-
-    private suspend fun <T> read(block: () -> T): ReadResult<T> =
-        onExecutor({ ReadResult.Unavailable(it) }) {
-            try {
-                ReadResult.Found(block())
-            } catch (error: Exception) {
-                ReadResult.Unavailable(error)
-            }
-        }
-
-    private suspend fun <T> onExecutor(rejected: (Throwable) -> T, block: () -> T): T = suspendCoroutine { continuation ->
-        try {
-            executor.execute { continuation.resume(block()) }
-        } catch (error: RuntimeException) {
-            continuation.resume(rejected(error))
-        }
-    }
 
     private companion object {
         const val PUNISHMENTS = "punisherx_punishments"
