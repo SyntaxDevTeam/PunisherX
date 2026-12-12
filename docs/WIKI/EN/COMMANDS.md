@@ -1,4 +1,4 @@
-> Player identity: nicknames resolve only for current local sessions. Use the full UUID for offline/cross-server targets. IP addresses are separate targets. A blank `identity.realm` is resolved automatically from the database binding (or the initial server scope for offline/trusted-proxy installations). Proxy trust must still be explicitly configured for authenticated forwarding.
+> Player identity: moderation commands accept nicknames for online players and for offline players known to your server or shared PunisherX database. Use the full UUID when a nickname is unknown or matches multiple accounts. IP addresses are separate targets. A blank `identity.realm` is resolved automatically from the database binding (or the initial server scope for offline/trusted-proxy installations). Proxy trust must still be explicitly configured for authenticated forwarding.
 
 ## Basic commands
 

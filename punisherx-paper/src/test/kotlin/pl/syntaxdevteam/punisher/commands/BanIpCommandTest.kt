@@ -11,6 +11,8 @@ import org.mockito.kotlin.*
 import pl.syntaxdevteam.punisher.PunisherX
 import pl.syntaxdevteam.punisher.databases.DatabaseHandler
 import java.util.UUID
+import pl.syntaxdevteam.punisher.identity.IdentityResolution
+import pl.syntaxdevteam.punisher.identity.PlayerIdentity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -41,7 +43,7 @@ class BanIpCommandTest {
         whenever(source.sender).thenReturn(sender)
         whenever(sender.name).thenReturn("Admin")
         whenever(plugin.playerIPManager.getPlayerIPsByUUID(uuid.toString())).thenReturn(ips)
-        whenever(plugin.resolvePlayerUuid("target")).thenReturn(uuid)
+        whenever(plugin.resolvePlayerIdentity("target")).thenReturn(IdentityResolution.Resolved(PlayerIdentity("test", uuid, null, "explicit-uuid")))
         whenever(plugin.timeHandler.parseTime("999d")).thenReturn(86_313_600L)
         whenever(plugin.timeHandler.formatTime("999d")).thenReturn("999 dni")
         whenever(plugin.messageHandler.stringMessageToComponent(eq("error"), eq("banip_db_error"), any<Map<String, String>>()))

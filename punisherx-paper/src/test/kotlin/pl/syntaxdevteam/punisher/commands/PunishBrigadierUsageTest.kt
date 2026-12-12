@@ -33,7 +33,7 @@ class PunishBrigadierUsageTest {
             val f = Fixture()
             assertEquals(1, f.dispatcher.execute(input, f.source))
             verify(f.sender).sendMessage(f.usage)
-            verify(f.plugin, never()).resolvePlayerUuid(any())
+            verify(f.plugin, never()).resolvePlayerIdentity(any())
             verify(f.plugin, never()).databaseHandler
             verify(f.plugin, never()).punishTemplateManager
         }

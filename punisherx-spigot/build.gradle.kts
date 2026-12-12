@@ -11,6 +11,7 @@ plugins {
     id("io.papermc.hangar-publish-plugin")
     id("xyz.jpenilla.run-paper")
     id("pl.syntaxdevteam.plugindeployer")
+    id("pl.syntaxdevteam.permission-catalog")
 }
 
 description = "Advanced punishment system for Spigot servers with commands like warn, mute, jail, ban, kick and more."
@@ -230,8 +231,6 @@ val runtimeLibraryVersions = mapOf(
 )
 
 tasks.processResources {
-    // Default roles.yml (catalog templates), written next to the catalog by the Paper module.
-    from(project(":punisherx-paper").tasks.named("generatePermissionCatalog", pl.syntaxdevteam.gradle.catalog.GeneratePermissionCatalog::class.java).flatMap { it.resources })
     val props = mapOf(
         "version" to version,
         "description" to project.description

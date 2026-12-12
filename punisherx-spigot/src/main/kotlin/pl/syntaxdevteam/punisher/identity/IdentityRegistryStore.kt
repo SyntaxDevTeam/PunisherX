@@ -5,7 +5,7 @@ import java.sql.SQLException
 import java.util.Locale
 import java.util.UUID
 
-/** Observation registry, deliberately not a nickname resolver. No punishment-history imports. */
+/** Stores confirmed joins inside the database identity realm. */
 internal object IdentityRegistryStore {
     fun bind(connection: Connection, settings: IdentitySettings) {
         val domain = settings.realm + if (settings.onlineDomain) ":online" else ":offline"
@@ -94,6 +94,40 @@ internal object IdentityRegistryStore {
         } catch (error: Exception) { connection.rollback(); throw error }
         finally { connection.autoCommit = previous }
     }
+
+    fun findByName(connection: Connection, realm: String, normalizedName: String): List<PlayerIdentity> =
+        connection.prepareStatement(
+            """
+            SELECT p.player_uuid, p.canonical_name, p.authority FROM player_identities p
+            WHERE p.realm_id = ? AND p.normalized_name = ? AND NOT EXISTS (
+                SELECT 1 FROM punisherx_identity_migrations m WHERE m.source_uuid = p.player_uuid AND m.state = 'COMPLETED'
+            )
+            """.trimIndent(),
+        ).use { statement ->
+            statement.setString(1, realm)
+            statement.setString(2, normalizedName)
+            statement.executeQuery().use { rows ->
+                buildList {
+                    while (rows.next()) {
+                        add(PlayerIdentity(realm, UUID.fromString(rows.getString(1)), rows.getString(2), rows.getString(3)))
+                    }
+                }
+            }
+        }
+
+    fun supersedesLegacyProfile(connection: Connection, realm: String, uuid: UUID): Boolean =
+        connection.prepareStatement(
+            """
+            SELECT player_uuid FROM player_identities WHERE realm_id = ? AND player_uuid = ?
+            UNION ALL
+            SELECT source_uuid FROM punisherx_identity_migrations WHERE source_uuid = ? AND state = 'COMPLETED'
+            """.trimIndent(),
+        ).use { statement ->
+            statement.setString(1, realm)
+            statement.setString(2, uuid.toString())
+            statement.setString(3, uuid.toString())
+            statement.executeQuery().use { it.next() }
+        }
 
     fun record(connection: Connection, identity: PlayerIdentity, observedAt: Long) {
         require(observedAt >= 0)

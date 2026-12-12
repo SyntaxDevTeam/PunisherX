@@ -9,6 +9,8 @@ import pl.syntaxdevteam.punisher.PunisherX
 import pl.syntaxdevteam.punisher.databases.PunishmentData
 import pl.syntaxdevteam.punisher.templates.PunishTemplate
 import java.util.UUID
+import pl.syntaxdevteam.punisher.identity.IdentityResolution
+import pl.syntaxdevteam.punisher.identity.PlayerIdentity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -30,7 +32,7 @@ class UnpunishCommandTest {
         whenever(plugin.punishTemplateManager.getTemplate("Chat spam")).thenReturn(template)
         whenever(plugin.databaseHandler).thenReturn(mock())
         whenever(plugin.commandLoggerPlugin).thenReturn(mock())
-        whenever(plugin.resolvePlayerUuid("Target")).thenReturn(uuid)
+        whenever(plugin.resolvePlayerIdentity("Target")).thenReturn(IdentityResolution.Resolved(PlayerIdentity("test", uuid, null, "explicit-uuid")))
     }
 
     @Test fun `quoted template is resolved and newest punishment is undone using template identity`() {

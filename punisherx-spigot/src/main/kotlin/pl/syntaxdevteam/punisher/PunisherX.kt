@@ -52,6 +52,7 @@ import pl.syntaxdevteam.punisher.gui.GuiRuntime
 import pl.syntaxdevteam.punisher.identity.IdentityNotResolvedException
 import pl.syntaxdevteam.punisher.identity.IdentityResolution
 import pl.syntaxdevteam.punisher.identity.IdentitySettings
+import pl.syntaxdevteam.punisher.identity.LegacyPlayerNames
 import pl.syntaxdevteam.punisher.identity.PlayerIdentity
 import pl.syntaxdevteam.punisher.identity.PlayerIdentityDirectory
 import pl.syntaxdevteam.punisher.messages.PunisherMessages
@@ -180,6 +181,7 @@ class PunisherX : SpigotPluginBootstrap(), Listener {
         roleBundles?.close()
         roleBundles = null
         identityDirectory = null
+        legacyPlayerNames = null
         if (::databaseHandler.isInitialized) server.onlinePlayers.forEach {
             databaseHandler.updateJailClock(it.uniqueId.toString(), pause = true)
         }
@@ -200,7 +202,8 @@ class PunisherX : SpigotPluginBootstrap(), Listener {
     lateinit var localPlayerSkins: LocalPlayerSkins
         private set
 
-    private var identityDirectory: PlayerIdentityDirectory? = null
+    @Volatile private var identityDirectory: PlayerIdentityDirectory? = null
+    private var legacyPlayerNames: LegacyPlayerNames? = null
 
     val playerIdentities: PlayerIdentityDirectory
         get() = requireNotNull(identityDirectory) { "Identity directory is not initialized" }
@@ -211,33 +214,55 @@ class PunisherX : SpigotPluginBootstrap(), Listener {
     }
 
     fun resetPlayerIdentities(settings: IdentitySettings) {
+        legacyPlayerNames = LegacyPlayerNames(server) {
+            if (!this::playerIPManager.isInitialized) emptyList()
+            else runCatching { playerIPManager.getLatestDecryptedRecords() }
+                .onFailure { logger.warning("Could not read the legacy player cache: ${it.message}") }
+                .getOrDefault(emptyList())
+        }
         identityDirectory = PlayerIdentityDirectory(settings)
     }
 
     fun observePlayerIdentity(uuid: UUID, name: String) {
         val directory = playerIdentities
-        directory.joined(uuid, name)
+        val identity = directory.observe(uuid, name)
         val observedAt = System.currentTimeMillis()
-        // Offline sessions describe an offline namespace; they are not verified online accounts.
-        val identity = PlayerIdentity(directory.settings.realm, uuid, name, directory.settings.authority)
         schedulerAdapter.runAsync {
             if (identityDirectory !== directory || !isEnabled) return@runAsync
             runCatching { databaseHandler.recordIdentityObservation(identity, observedAt) }
+                .onSuccess { directory.persisted(identity) }
                 .onFailure { logger.warning("Could not record player identity observation: ${it.message}") }
         }
     }
 
-    fun auditIdentityChoice(sender: CommandSender, uuid: UUID, identifier: String) {
+    internal fun auditIdentityChoice(sender: CommandSender, identity: PlayerIdentity, identifier: String) {
         if (this::logger.isInitialized) {
-            val identity = (resolvePlayerIdentity(identifier) as? IdentityResolution.Resolved)?.identity
-            logger.debug("Identity choice: operator=${sender.name}, input=$identifier, realm=${playerIdentities.settings.realm}, uuid=$uuid, source=${identity?.authority}")
+            logger.debug("Identity choice: operator=${sender.name}, input=$identifier, realm=${identity.realm}, uuid=${identity.uuid}, source=${identity.authority}")
         }
     }
 
-    fun resolvePlayerIdentity(identifier: String): IdentityResolution =
+    internal fun resolveCurrentPlayerIdentity(identifier: String): IdentityResolution =
         identityDirectory?.resolve(identifier) ?: IdentityResolution.Unavailable
 
-    /** Unknown names fail explicitly. No history, offline cache, synthetic UUID or blocking profile lookup. */
+    fun resolvePlayerIdentity(identifier: String): IdentityResolution {
+        val directory = identityDirectory ?: return IdentityResolution.Unavailable
+        val legacy = legacyPlayerNames ?: return IdentityResolution.Unavailable
+        val realm = directory.settings.realm
+        return try {
+            val result = directory.resolveKnown(
+                identifier,
+                { name -> databaseHandler.findObservedPlayers(realm, name) },
+                legacy::find,
+                { uuid -> databaseHandler.supersedesLegacyProfile(realm, uuid) },
+            )
+            if (identityDirectory === directory) result else IdentityResolution.Unavailable
+        } catch (error: Exception) {
+            if (this::logger.isInitialized) logger.warning("Could not look up player identity: ${error.message}")
+            IdentityResolution.Unavailable
+        }
+    }
+
+    /** Resolve explicit UUIDs and names supported by server join or player records. */
     fun resolvePlayerUuid(identifier: String): UUID =
         when (val result = resolvePlayerIdentity(identifier)) {
             is IdentityResolution.Resolved -> result.identity.uuid

@@ -17,6 +17,8 @@ import pl.syntaxdevteam.punisher.databases.DatabaseHandler
 import pl.syntaxdevteam.punisher.templates.PunishTemplate
 import pl.syntaxdevteam.punisher.templates.PunishTemplateLevel
 import java.util.UUID
+import pl.syntaxdevteam.punisher.identity.IdentityResolution
+import pl.syntaxdevteam.punisher.identity.PlayerIdentity
 import kotlin.test.Test
 
 class PunishCommandFlagsTest {
@@ -47,7 +49,7 @@ class PunishCommandFlagsTest {
             whenever(plugin.config).thenReturn(YamlConfiguration().apply { set("jail.location.world", "world") })
             whenever(plugin.punishTemplateManager).thenReturn(mock())
             whenever(plugin.punishTemplateManager.getTemplate("spam")).thenReturn(template)
-            whenever(plugin.resolvePlayerUuid("Steve")).thenReturn(uuid)
+            whenever(plugin.resolvePlayerIdentity("Steve")).thenReturn(IdentityResolution.Resolved(PlayerIdentity("test", uuid, null, "explicit-uuid")))
             whenever(plugin.databaseHandler).thenReturn(mock())
             DatabaseHandler::class.java.getDeclaredField("plugin").apply { isAccessible = true }
                 .set(plugin.databaseHandler, plugin)

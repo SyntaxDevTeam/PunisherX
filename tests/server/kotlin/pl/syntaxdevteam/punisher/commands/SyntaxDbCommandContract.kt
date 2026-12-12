@@ -13,9 +13,13 @@ import pl.syntaxdevteam.punisher.basic.TimeHandler
 import pl.syntaxdevteam.punisher.databases.SyntaxDbTestFixture
 import pl.syntaxdevteam.punisher.templates.PunishTemplate
 import pl.syntaxdevteam.punisher.templates.PunishTemplateLevel
+import pl.syntaxdevteam.punisher.identity.IdentityResolution
+import pl.syntaxdevteam.punisher.identity.PlayerIdentity
 import kotlin.test.*
 import org.bukkit.GameMode
 import org.bukkit.Location
+import java.util.UUID
+import pl.syntaxdevteam.punisher.identity.IdentitySettings
 import pl.syntaxdevteam.punisher.players.PlayerIPManager
 import pl.syntaxdevteam.punisher.teleport.SafeTeleportService
 
@@ -44,7 +48,7 @@ abstract class SyntaxDbCommandContract : SyntaxDbTestFixture() {
         whenever(plugin.playerIPManager).thenReturn(mock())
         whenever(plugin.playerIPManager.getPlayerIPsByName(any())).thenReturn(listOf("192.0.2.1", "192.0.2.2"))
         whenever(plugin.playerIPManager.getPlayerIPsByUUID(any())).thenReturn(listOf("192.0.2.1", "192.0.2.2"))
-        whenever(plugin.resolvePlayerUuid(any())).thenReturn(uuid)
+        whenever(plugin.resolvePlayerIdentity(any())).thenReturn(IdentityResolution.Resolved(PlayerIdentity("test", uuid, null, "explicit-uuid")))
         whenever(plugin.server.onlinePlayers).thenReturn(emptyList())
         whenever(plugin.punishTemplateManager).thenReturn(mock())
         config.set("jail.location.world", "world")
@@ -101,6 +105,64 @@ abstract class SyntaxDbCommandContract : SyntaxDbTestFixture() {
         assertStored("BAN")
         val row = handler.getPunishments(uuid.toString()).single()
         verify(plugin.proxyBridgeMessenger).notifyBan(uuid, reason, row.end)
+    }
+
+    private fun useRealIdentityLookup() {
+        val settings = IdentitySettings.create("network", "offline", false)
+        doCallRealMethod().whenever(plugin).resetPlayerIdentities(settings)
+        plugin.resetPlayerIdentities(settings)
+        doCallRealMethod().whenever(plugin).resolvePlayerIdentity(any())
+    }
+
+    @Test fun `ban by nickname uses a recorded offline player even from another backend`() {
+        useRealIdentityLookup()
+        handler.recordIdentityObservation(PlayerIdentity("network", uuid, "Target", "offline"), 100)
+        handler.recordIdentityObservation(PlayerIdentity("foreign", UUID.randomUUID(), "Target", "offline"), 100)
+        execute("ban", "tArGeT", "10m", reason, "--silent")
+        assertStored("BAN")
+        verify(plugin.server, never()).offlinePlayers
+    }
+
+    @Test fun `ban rejects a nickname shared by two records and accepts a full UUID`() {
+        useRealIdentityLookup()
+        handler.recordIdentityObservation(PlayerIdentity("network", uuid, "Target", "offline"), 100)
+        handler.recordIdentityObservation(PlayerIdentity("network", UUID.randomUUID(), "TARGET", "offline"), 200)
+        execute("ban", "Target", "10m", reason, "--silent")
+        assertEquals(0, count("punishments"))
+        execute("ban", uuid.toString(), "10m", reason, "--silent")
+        assertStored("BAN")
+    }
+
+    @Test fun `ban uses older local player data and does not resurrect a renamed alias`() {
+        useRealIdentityLookup()
+        val offline = mock<OfflinePlayer>()
+        whenever(offline.uniqueId).thenReturn(uuid)
+        whenever(offline.name).thenReturn("Target")
+        whenever(offline.hasPlayedBefore()).thenReturn(true)
+        whenever(plugin.server.offlinePlayers).thenReturn(arrayOf(offline))
+        whenever(plugin.server.getOfflinePlayer(uuid)).thenReturn(offline)
+
+        execute("ban", "Unknown", "10m", reason, "--silent")
+        assertEquals(0, count("punishments"))
+        execute("ban", "Target", "10m", reason, "--silent")
+        assertStored("BAN")
+        execute("unban", uuid.toString(), "--silent")
+        handler.recordIdentityObservation(PlayerIdentity("network", uuid, "NewName", "offline"), 100)
+        execute("ban", "Target", "10m", reason, "--silent")
+        assertEquals(0, count("punishments"))
+    }
+
+    @Test fun `ban by nickname ignores an old UUID after a completed migration`() {
+        useRealIdentityLookup()
+        val oldUuid = UUID.randomUUID()
+        handler.recordIdentityObservation(PlayerIdentity("network", oldUuid, "Target", "offline"), 100)
+        handler.recordIdentityObservation(PlayerIdentity("network", uuid, "Target", "offline"), 200)
+        sql("INSERT INTO punisherx_identity_migrations (migration_id, source_uuid, target_uuid, state) " +
+            "VALUES ('${UUID.randomUUID()}', '$oldUuid', '$uuid', 'COMPLETED')")
+
+        execute("ban", "Target", "10m", reason, "--silent")
+        assertStored("BAN")
+        assertTrue(handler.getPunishments(oldUuid.toString()).isEmpty())
     }
 
     @Test fun `permanent ban retains minus one expiration`() {

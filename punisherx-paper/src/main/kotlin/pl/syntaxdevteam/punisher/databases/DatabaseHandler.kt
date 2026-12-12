@@ -157,6 +157,14 @@ class DatabaseHandler(private val plugin: PunisherX) {
         db.withConnection { IdentityRegistryStore.record(it, identity, observedAt) }
     }
 
+    internal fun findObservedPlayers(realm: String, normalizedName: String): List<PlayerIdentity> {
+        check(isReady()) { "Database is not ready" }
+        return db.withConnection { IdentityRegistryStore.findByName(it, realm, normalizedName) }
+    }
+
+    internal fun supersedesLegacyProfile(realm: String, uuid: UUID): Boolean =
+        db.withConnection { IdentityRegistryStore.supersedesLegacyProfile(it, realm, uuid) }
+
     /** Staff observations never affect punishments or escalation. */
     fun addStaffNote(player: UUID, author: String, rawContent: String): Long? {
         val content = rawContent.trim()

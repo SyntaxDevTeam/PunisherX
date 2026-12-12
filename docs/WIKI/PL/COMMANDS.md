@@ -1,4 +1,4 @@
-> Tożsamość gracza: nick wskazuje wyłącznie bieżącą lokalną sesję. Dla celów offline lub znanych tylko innemu serwerowi podaj pełny UUID. IP jest osobnym typem celu. Puste `identity.realm` jest automatycznie rozwiązywane na podstawie domeny bazy (lub początkowego zakresu `server` dla offline/trusted-proxy). Zaufanie do proxy nadal wymaga jawnej konfiguracji zabezpieczonego przekazywania tożsamości.
+> Tożsamość gracza: komendy moderacyjne przyjmują nick gracza online oraz gracza offline znanego serwerowi lub wspólnej bazie PunisherX. Podaj pełny UUID, jeśli nick jest nieznany albo pasuje do kilku kont. IP jest osobnym typem celu. Puste `identity.realm` jest automatycznie rozwiązywane na podstawie domeny bazy (lub początkowego zakresu `server` dla offline/trusted-proxy). Zaufanie do proxy nadal wymaga jawnej konfiguracji zabezpieczonego przekazywania tożsamości.
 
 ## Podstawowe komendy
 

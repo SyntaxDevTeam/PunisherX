@@ -1,6 +1,7 @@
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import java.util.zip.ZipFile
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+import pl.syntaxdevteam.gradle.catalog.PermissionCatalogExtension
 
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
@@ -13,16 +14,17 @@ plugins {
 }
 
 group = "pl.syntaxdevteam.punisher"
-version = "1.9.1-DEV"
+version = "1.9.1-SNAPSHOT"
 description = "Advanced punishment system for Minecraft servers with commands like warn, mute, jail, ban, kick and more."
 
 val syntaxCoreVersion = libs.versions.syntaxcore.get()
 val messageHandlerVersion = libs.versions.messagehandler.get()
 val databaseRuntimeDependencies = listOf(libs.syntaxdb.core, libs.hikari, libs.mysql.jdbc, libs.protobuf,
     libs.postgresql.jdbc, libs.mssql.jdbc, libs.sqlite.jdbc, libs.kotlin.stdlib)
+val paperModuleDir = layout.projectDirectory.dir("punisherx-paper")
+val spigotModuleDir = layout.projectDirectory.dir("punisherx-spigot")
 
 subprojects {
-    // SQLite JDBC loads its native library from the test runtime classpath.
     tasks.withType<Test>().configureEach {
         jvmArgs("--enable-native-access=ALL-UNNAMED")
     }
@@ -31,6 +33,19 @@ subprojects {
     version = rootProject.version
 
     if (name in setOf("punisherx-paper", "punisherx-spigot")) {
+        pluginManager.withPlugin("pl.syntaxdevteam.permission-catalog") {
+            extensions.configure<PermissionCatalogExtension> {
+                pluginName.set("PunisherX")
+                namespace.set("punisherx")
+                descriptors.from(
+                    paperModuleDir.file("src/main/resources/paper-plugin.yml"),
+                    spigotModuleDir.file("src/main/resources/plugin.yml"),
+                )
+                metadata.set(paperModuleDir.file("src/main/catalog/permission-catalog.yml"))
+                sources.from(paperModuleDir.dir("src/main/kotlin"), spigotModuleDir.dir("src/main/kotlin"))
+                roleBundles.set(true)
+            }
+        }
         pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
             extensions.configure<KotlinJvmProjectExtension> {
                 sourceSets.named("test") {

@@ -4,22 +4,24 @@ import org.bukkit.command.CommandSender
 import pl.syntaxdevteam.punisher.PunisherX
 import java.util.UUID
 
-/** Preserve the UUID API for integrations, but make failure explicit before command side effects. */
-fun PunisherX.resolvePlayerUuidOrNotify(identifier: String, sender: CommandSender): UUID? = try {
-    resolvePlayerUuid(identifier).also { auditIdentityChoice(sender, it, identifier) }
-} catch (error: IdentityNotResolvedException) {
-    val key = when (error.resolution) {
+fun PunisherX.resolvePlayerUuidOrNotify(identifier: String, sender: CommandSender): UUID? {
+    val result = resolvePlayerIdentity(identifier)
+    if (result is IdentityResolution.Resolved) {
+        auditIdentityChoice(sender, result.identity, identifier)
+        return result.identity.uuid
+    }
+
+    val key = when (result) {
         IdentityResolution.Ambiguous -> "identity_ambiguous"
         IdentityResolution.Unavailable -> "identity_unavailable"
         else -> "identity_unconfirmed"
     }
     sender.sendMessage(messageHandler.stringMessageToComponent("error", key))
-    null
+    return null
 }
 
-fun PunisherX.findConfirmedPlayerUuid(identifier: String): UUID? = try {
-    resolvePlayerUuid(identifier)
-} catch (_: IdentityNotResolvedException) { null }
+fun PunisherX.findConfirmedPlayerUuid(identifier: String): UUID? =
+    (resolveCurrentPlayerIdentity(identifier) as? IdentityResolution.Resolved)?.identity?.uuid
 
 fun PunisherX.resolveModerationTarget(identifier: String, sender: CommandSender): ModerationTarget? {
     canonicalIp(identifier)?.let { return ModerationTarget.IpTarget(it) }

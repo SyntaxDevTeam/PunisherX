@@ -10,6 +10,8 @@ import org.mockito.kotlin.*
 import pl.syntaxdevteam.punisher.PunisherX
 import pl.syntaxdevteam.punisher.databases.PunishmentData
 import java.util.UUID
+import pl.syntaxdevteam.punisher.identity.IdentityResolution
+import pl.syntaxdevteam.punisher.identity.PlayerIdentity
 import kotlin.test.Test
 import org.bukkit.configuration.file.YamlConfiguration
 
@@ -23,7 +25,7 @@ class RemovalCommandSilentTest {
     init {
         whenever(source.sender).thenReturn(sender)
         whenever(sender.name).thenReturn("Admin")
-        whenever(plugin.resolvePlayerUuid("Steve")).thenReturn(uuid)
+        whenever(plugin.resolvePlayerIdentity("Steve")).thenReturn(IdentityResolution.Resolved(PlayerIdentity("test", uuid, null, "explicit-uuid")))
         whenever(plugin.databaseHandler).thenReturn(mock())
         whenever(plugin.databaseHandler.removePunishment(any(), any(), any())).thenReturn(true)
         whenever(plugin.logger).thenReturn(mock())

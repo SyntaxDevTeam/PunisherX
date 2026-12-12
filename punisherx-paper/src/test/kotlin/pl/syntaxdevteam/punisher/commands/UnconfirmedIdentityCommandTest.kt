@@ -19,7 +19,7 @@ class UnconfirmedIdentityCommandTest {
             val source = mock<CommandSourceStack>()
             whenever(source.sender).thenReturn(sender)
             whenever(sender.hasPermission(any<String>())).thenReturn(true)
-            whenever(plugin.resolvePlayerUuid("Steve")).thenThrow(IdentityNotResolvedException(failure))
+            whenever(plugin.resolvePlayerIdentity("Steve")).thenReturn(failure)
             whenever(plugin.messageHandler).thenReturn(mock())
             whenever(plugin.messageHandler.stringMessageToComponent(any(), any(), any<Map<String, String>>())).thenReturn(Component.text("Use UUID"))
             whenever(plugin.commandLoggerPlugin).thenReturn(mock())

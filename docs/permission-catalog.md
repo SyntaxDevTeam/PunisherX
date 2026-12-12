@@ -1,6 +1,6 @@
 # Katalog uprawnień (`permissions.json`)
 
-Każdy build modułu Paper zapisuje `punisherx-paper/build/catalog/permissions.json`
+Każdy build modułu Paper lub Spigot zapisuje `build/catalog/permissions.json` w katalogu tego modułu
 (zadanie Gradle `generatePermissionCatalog`, część `check`, więc także `build` i `buildAll`).
 Katalog czyta generator ról na https://syntaxdevteam.pl/role-generator: administrator serwera
 zaznacza, co może każda ranga, i dostaje gotowe komendy LuckPerms (grupy, rodzice, uprawnienia).
@@ -34,9 +34,9 @@ FoundationX). Ranga dostaje cały zestaw jedną komendą:
 lp group moderator permission set punisherx.role.moderator true
 ```
 
-Brak pliku przy starcie: kopiowany jest domyślny `roles.yml` z JAR-a – szablony z
-`permission-catalog.yml` (`roleBundles.set(true)` w `punisherx-paper/build.gradle.kts`; moduł
-Spigot dokłada ten sam plik). `/punisherx reload` czyta plik ponownie. Format (`include`,
+Jeśli przy starcie brakuje pliku, PunisherX kopiuje domyślny `roles.yml` z JAR-a. Oba moduły
+generują go z tych samych szablonów w `permission-catalog.yml` także przy samodzielnym buildzie.
+`/punisherx reload` czyta plik ponownie. Format (`include`,
 `węzeł`, `-węzeł`, `punisherx.cmd.*`, `@defaults`) jest ten sam co w generatorze ról na
 SyntaxDevTeam.pl, który przy tym katalogu daje gotowy `roles.yml` do pobrania.
 
