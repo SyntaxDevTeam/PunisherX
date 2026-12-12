@@ -857,6 +857,23 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
   odrzucone (porównanie ze znakiem, niezgodne z porządkiem w SQL).
 - **Realizacja:** I.3; implementacja SQLite — I.5; kolejne operacje i silniki — II.2, II.7, VII.2.
 
+#### SK1-13. Kontrola granic modułów wspólnych
+
+- **Data:** 2026-12-12 (I.4).
+- **Decyzja:** zadanie `verifyPlatformBoundary` (w `buildSrc`, podpięte pod `check` każdego modułu z wtyczką
+  `punisherx.kotlin-module`) kończy się błędem, gdy: (1) bytecode dowolnego zestawu źródeł (`main`, `test`,
+  `testFixtures`) odwołuje się do pakietów Bukkit/Spigot/Paper/Folia/Velocity/BungeeCord/Adventure/Brigadier/NMS
+  i bibliotek związanych z platformą – także przez tekst (`Class.forName("org.bukkit...")`); (2) na classpath
+  (także `compileOnly`) pojawia się biblioteka platformy; (3) moduł zależy od modułu z wyższej warstwy.
+  Reguły są w jednym obiekcie `PlatformBoundary` (moduł nie może poszerzyć własnych zezwoleń); brak reguły dla
+  modułu z wtyczką = błąd konfiguracji. Moduł `:punisherx-storage` ma już regułę (api, common, core).
+  Testy `buildSrc` (`ClassConstantPoolTest`, `PlatformBoundaryTest`) uruchamiają się przy każdej przebudowie `buildSrc`.
+- **Uzasadnienie:** §3 i §7 strategii; sprawdzanie bytecode'u zamiast samych importów wyłapuje też odwołania
+  pośrednie i refleksyjne; jedna lista reguł eliminuje ciche rozluźnianie granic.
+- **Rozważone alternatywy:** ArchUnit/Konsist – odrzucone (nowa zależność, mniejsze pokrycie classpath);
+  grep po importach – odrzucone (omija refleksję i zależności); reguły w skryptach modułów – odrzucone.
+- **Realizacja:** I.4; test negatywny: tymczasowe `Class.forName("org.bukkit.Bukkit")` w core → błąd.
+
 ## 9. Historia zmian
 
 | Data | Zmiana |
@@ -865,3 +882,4 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 | 2026-12-10 | Skok I, I.1: SK1-01…SK1-04; O-02 rozstrzygnięte przez SK1-02. |
 | 2026-12-10 | I.2: SK1-05…SK1-09 (podstawowe pojęcia, czas kary, wynik operacji, katalog możliwości, klucze komunikatów). |
 | 2026-12-10 | I.3: SK1-10…SK1-12 (porty platformowe, model wykonania portów, port trwałości i kontrakt testów); doprecyzowanie decyzji 41 i 42. |
+| 2026-12-12 | I.4: SK1-13 (automat kontroli granic modułów wspólnych). |
