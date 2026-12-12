@@ -1,10 +1,14 @@
 package pl.syntaxdevteam.punisherx.paper
 
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
 import org.bukkit.plugin.java.JavaPlugin
+import pl.syntaxdevteam.punisherx.api.punishment.PunishmentTarget
 import pl.syntaxdevteam.punisherx.core.identity.IdentityContext
 import pl.syntaxdevteam.punisherx.core.identity.IdentityEstablishment
 import pl.syntaxdevteam.punisherx.core.identity.IdentityStartup
 import pl.syntaxdevteam.punisherx.core.identity.NodeIdentityFacts
+import pl.syntaxdevteam.punisherx.core.identity.TargetResolver
+import pl.syntaxdevteam.punisherx.core.moderation.ModerationSettings
 import pl.syntaxdevteam.punisherx.core.runtime.PunisherXCore
 import pl.syntaxdevteam.punisherx.storage.SyntaxDbIdentityStore
 import pl.syntaxdevteam.punisherx.storage.SyntaxDbPunishmentStore
@@ -53,7 +57,24 @@ class PunisherXNextPlugin : JavaPlugin() {
         server.pluginManager.registerEvents(paper.sessions, this)
         server.pluginManager.registerEvents(IdentityObserver(context, identityStore, paper.ports.clock, paper.ports.logger), this)
 
-        core = PunisherXCore.start(paper.ports, store)
+        val settings = ModerationSettings()
+        val started = PunisherXCore.start(paper.ports, store, settings)
+        core = started
+        server.pluginManager.registerEvents(
+            PaperLoginGate(
+                realm = context.realm,
+                check = started::checkLogin,
+                forget = { started.forgetCached(PunishmentTarget.Player(it)) },
+                unknownState = settings.unknownStatePolicy,
+                timeout = LOGIN_TIMEOUT,
+                logger = paper.ports.logger,
+            ),
+            this,
+        )
+        val console = ConsoleModeration({ core }, TargetResolver(context, paper.sessions, identityStore))
+        lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
+            event.registrar().register("pxnext", "PunisherX 2.0 skeleton: temporary console BAN and history", PxNextCommand(console))
+        }
     }
 
     /** Fixes the identity domain of this server (decision SK2-02); `null` stops start-up after logging why. */
@@ -69,7 +90,7 @@ class PunisherXNextPlugin : JavaPlugin() {
             serverId = null,
         )
         val result = try {
-            awaitStartup(STARTUP_TIMEOUT) { IdentityStartup.establish(settings, facts, bindings) }
+            awaitBlocking(STARTUP_TIMEOUT) { IdentityStartup.establish(settings, facts, bindings) }
         } catch (error: Exception) {
             logger.log(Level.SEVERE, "Identity binding could not be established", error)
             return null
@@ -106,5 +127,8 @@ class PunisherXNextPlugin : JavaPlugin() {
     private companion object {
         const val DATABASE_THREADS = 2
         val STARTUP_TIMEOUT: Duration = Duration.ofSeconds(30)
+
+        /** Below the client's connection timeout, so a stalled store refuses by F-01 instead of timing the client out. */
+        val LOGIN_TIMEOUT: Duration = Duration.ofSeconds(10)
     }
 }

@@ -9,10 +9,11 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 
 /**
- * Runs a `suspend` call of core and waits for it. Only for plugin start-up, where Paper expects enable to finish
- * before the server accepts players; the work itself runs on the storage pool.
+ * Runs a `suspend` call of core and waits for it, at most [timeout] ([java.util.concurrent.TimeoutException]).
+ * Only where the platform itself expects a blocking answer: plugin start-up (enable must finish before players
+ * connect) and the asynchronous pre-login event. Never on a region or main thread; the work runs on the storage pool.
  */
-internal fun <T> awaitStartup(timeout: Duration, block: suspend () -> T): T {
+internal fun <T> awaitBlocking(timeout: Duration, block: suspend () -> T): T {
     val result = CompletableFuture<T>()
     block.startCoroutine(Continuation(EmptyCoroutineContext) { it.fold(result::complete, result::completeExceptionally) })
     try {

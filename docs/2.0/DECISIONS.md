@@ -1052,6 +1052,26 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 - **Weryfikacja:** `ActivePunishmentCacheTest` (9), `BanCacheAndHistoryTest` (7), kontrakt historii (+4 na fałszywce i SQLite),
   `BanRestartTest` (2: restart na pliku SQLite, awaria bazy po restarcie).
 
+#### SK2-05. Paper: bramka logowania, koniec sesji i tymczasowa komenda konsoli BAN
+
+- **Status:** zatwierdzone przez agenta (delegacja właściciela 2026-12-09). **Data:** 2026-12-12 (II.2c).
+- **Decyzja:**
+  1. `PaperLoginGate`: `AsyncPlayerPreLoginEvent` (priorytet LOW, pomija połączenia już odrzucone przez inne wtyczki) czeka blokująco
+     (`awaitBlocking`, 10 s – poniżej limitu klienta) na `PunisherXCore.checkLogin(realm:uuid)`. Odmowa z karą → `KICK_BANNED`, bez kary
+     (stan nieznany) → `KICK_OTHER`. Przekroczenie czasu lub wyjątek (np. core zatrzymany) = stan nieznany → ta sama polityka F-01
+     (`ModerationSettings.unknownStatePolicy`), z którą core traktuje niedostępną bazę; adapter nie ma własnej reguły.
+  2. `PlayerQuitEvent` → `forgetCached` (cache służy połączonym graczom, SK2-04). Rozłączenie po BAN korzysta z istniejącego portu
+     `PaperEffects.disconnect` (scheduler encji, Folia).
+  3. Tymczasowa komenda `/pxnext ban <cel> <czas|perm> <powód…>` i `/pxnext history <cel> [strona]` (Brigadier `BasicCommand` przez
+     `LifecycleEvents.COMMANDS`, dostępne od 1.20.6), wyłącznie z konsoli (aktor `Actor.Console`, bez mapowania uprawnień). Cel przez
+     `TargetResolver` core; nick offline nigdy nie jest wybierany automatycznie – komenda wypisuje kandydatów `realm:uuid`. Czas jawny
+     (`DurationText` albo `perm`). Wynik jako zwykłe linie tekstu (katalog komunikatów – Skok IV). Komendę usuwa Skok III.
+  4. `TargetResolver` składa adapter (nie `PunisherXCore.start`): do czasu wspólnych komend (III) jedynym użytkownikiem jest ta komenda;
+     przeniesienie do core rozstrzygnie II.3.
+  5. `next_smoke.py` wykonuje BAN i historię przez konsolę na prawdziwym Paper i wymaga `BAN recorded` oraz `page 1: 1 entries`.
+- **Alternatywy odrzucone:** odmowa w `PlayerLoginEvent` (wątek główny – zapytanie do bazy blokowałoby serwer); adapterowy fallback
+  „przepuść przy przekroczeniu czasu” (łamie F-01 DENY); komenda w `plugin.yml` (nieobsługiwana dla `paper-plugin.yml`).
+
 ## 9. Historia zmian
 
 | Data | Zmiana |
@@ -1068,3 +1088,4 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 | 2026-12-12 | II.1b: SK2-02 (trwałe wiązanie tożsamości, rejestr nicków w SyntaxDB, start tożsamości w Paper). |
 | 2026-12-12 | II.2a: SK2-03 (usługa kar w core, przekrój BAN: decyzja, zapis, efekt, bramka logowania). |
 | 2026-12-12 | II.2b: SK2-04 (historia kar w porcie trwałości, cache aktywnych kar w core). |
+| 2026-12-12 | II.2c: SK2-05 (bramka logowania Paper, koniec sesji, tymczasowa komenda konsoli BAN, smoke BAN). |

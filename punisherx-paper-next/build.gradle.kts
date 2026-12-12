@@ -37,6 +37,7 @@ dependencies {
 
     testImplementation(kotlin("test"))
     testImplementation(libs.paper.api)
+    testImplementation(testFixtures(project(":punisherx-core")))
 }
 
 // Versions of the downloaded libraries come from the version catalog: one place to change them.
