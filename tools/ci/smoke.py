@@ -7,8 +7,28 @@ import re
 import shutil
 import subprocess
 import time
-import zipfile
 from pipeline import ROOT, check_artifact, download, manifest, request_json, sha256
+
+
+def build_spigot(build, version, java_home, log_dir):
+    env = dict(os.environ, JAVA_HOME=java_home, PATH=java_home+'/bin:'+os.environ['PATH'])
+    command = [java_home+'/bin/java', '-jar', 'BuildTools.jar', '--rev', version, '--compile', 'SPIGOT']
+    deadline = time.monotonic() + 3600
+    log_path = log_dir / 'buildtools.log'
+    try:
+        with log_path.open('w') as log:
+            subprocess.run(command, cwd=build, env=env, stdout=log, stderr=subprocess.STDOUT,
+                           check=True, timeout=3600)
+    except subprocess.CalledProcessError:
+        if 'status code: 429' not in log_path.read_text(errors='replace') or deadline - time.monotonic() <= 60:
+            raise
+        print('BuildTools hit a Maven rate limit. Retrying in 60 seconds.', flush=True)
+        time.sleep(60)
+        # Maven caches failed transfers. Recheck them while reusing the completed work.
+        env['MAVEN_ARGS'] = (env.get('MAVEN_ARGS', '') + ' -U').strip()
+        with (log_dir / 'buildtools-retry.log').open('w') as log:
+            subprocess.run(command, cwd=build, env=env, stdout=log, stderr=subprocess.STDOUT,
+                           check=True, timeout=max(1, deadline - time.monotonic()))
 
 
 def server_jar(platform, version, directory):
@@ -18,10 +38,7 @@ def server_jar(platform, version, directory):
         build.mkdir()
         download('https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar', build / 'BuildTools.jar')
         java_home = os.environ['JAVA_HOME_25_X64' if int(version.split('.')[0]) >= 26 else 'JAVA_HOME_21_X64']
-        env = dict(os.environ, JAVA_HOME=java_home, PATH=java_home+'/bin:'+os.environ['PATH'])
-        with (directory / 'buildtools.log').open('w') as log:
-            subprocess.run([java_home+'/bin/java','-jar','BuildTools.jar','--rev',version,'--compile','SPIGOT'],
-                cwd=build, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=3600)
+        build_spigot(build, version, java_home, directory)
         built = build / f'spigot-{version}.jar'
         if not built.is_file():
             produced = ', '.join(sorted(p.name for p in build.glob('spigot-*.jar'))) or 'none'
@@ -51,6 +68,11 @@ def configure(directory, p, platform):
     shutil.copyfile(check_artifact(p), plugins / p['filename'])
     shutil.copyfile(ROOT / 'dist' / p['id'] / 'probe.jar', plugins / 'SyntaxLab.jar')
     (directory / 'eula.txt').write_text('eula=true\n')
+    if platform in ('paper', 'folia'):
+        # The bundled profiler can crash before the probe runs (Paper 1.21.6).
+        config = directory / 'config'
+        config.mkdir()
+        (config / 'paper-global.yml').write_text('spark:\n  enabled: false\n')
     (directory / 'server.properties').write_text('server-ip=127.0.0.1\nserver-port=25565\nonline-mode=true\nlevel-type=minecraft:flat\ngenerator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:plains"}\ngenerate-structures=false\nview-distance=2\nsimulation-distance=2\nspawn-protection=0\nmax-players=2\n')
     if p['plugin'] == 'LoginCoreX' and platform == 'paper':
         # Authentication is exercised on an isolated localhost standalone server.
@@ -78,7 +100,11 @@ def runtime_java(platform, version):
     return '21' if platform in ('paper','spigot','folia') and int(version.split('.')[0]) < 26 else '25'
 
 
-def boot(directory, p, platform, version, attempt):
+class ServerNotReady(AssertionError):
+    pass
+
+
+def boot(directory, p, platform, version, attempt, *, retry=False):
     result = directory / 'probe-result.txt'
     result.unlink(missing_ok=True)
     java = os.environ['JAVA_HOME_' + runtime_java(platform, version) + '_X64'] + '/bin/java'
@@ -86,12 +112,14 @@ def boot(directory, p, platform, version, attempt):
         '-Dsyntaxlab.plugin='+p['plugin'], '-Dsyntaxlab.version='+p['version'],
         '-Dsyntaxlab.id='+p.get('plugin_id',''), '-jar','server.jar']
     if platform in ('paper','spigot','folia'): args.append('--nogui')
-    log_path = directory / f'boot-{attempt}.log'
+    log_path = directory / f'boot-{attempt}{"-retry" if retry else ""}.log'
     passed = False
     with log_path.open('w') as log:
         proc = subprocess.Popen(args, cwd=directory, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, text=True)
         try:
-            deadline = time.monotonic() + 300
+            # The first Paper start also remaps the server and resolves Maven dependencies.
+            startup_timeout = 600 if attempt == 1 and platform in ('paper', 'folia') else 300
+            deadline = time.monotonic() + startup_timeout
             while time.monotonic() < deadline and proc.poll() is None:
                 if result.exists():
                     if not result.read_text().startswith('PASS '):
@@ -100,7 +128,9 @@ def boot(directory, p, platform, version, attempt):
                     time.sleep(5)
                     break
                 time.sleep(1)
-            if not passed: raise AssertionError('Runtime probe missing or server exited before readiness')
+            if not passed:
+                reason = f'exited with code {proc.returncode}' if proc.poll() is not None else f'timed out after {startup_timeout}s'
+                raise ServerNotReady(f'Runtime probe missing: server {reason}; inspect {log_path}')
             proc.stdin.write('end\n' if platform == 'bungeecord' else 'shutdown\n' if platform == 'velocity' else 'stop\n')
             proc.stdin.flush()
             if proc.wait(timeout=90) != 0: raise AssertionError('Unclean server shutdown')
@@ -118,6 +148,21 @@ def boot(directory, p, platform, version, attempt):
     return {'boot':attempt, 'result':result.read_text(), 'log':log_path.name}
 
 
+def boot_with_retry(directory, p, platform, version, attempt):
+    try:
+        return boot(directory, p, platform, version, attempt)
+    except ServerNotReady:
+        if platform != 'spigot':
+            raise
+        log = (directory / f'boot-{attempt}.log').read_text(errors='replace')
+        # Only retry Libby's download/resolution failures, not plugin or probe failures.
+        if not re.search(r"Failed to load runtime library .*: (?:Failed to download library|Library .* couldn't be resolved)", log):
+            raise
+        print('Spigot could not fetch a runtime dependency. Retrying in 30 seconds.', flush=True)
+        time.sleep(30)
+        return boot(directory, p, platform, version, attempt, retry=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--product', required=True)
@@ -131,11 +176,13 @@ def main():
     try:
         report['server'] = server_jar(args.platform, args.version, directory)
         configure(directory, p, args.platform)
-        report['boots'] = [boot(directory, p, args.platform, args.version, n) for n in (1,2)]
+        report['boots'] = []
+        for attempt in (1, 2):
+            report['boots'].append(boot_with_retry(directory, p, args.platform, args.version, attempt))
         report['status'] = 'passed'
     except Exception as error:
         report['error'] = str(error)
-        for logfile in directory.glob('boot-*.log'):
+        for logfile in sorted(list(directory.glob('boot-*.log')) + list(directory.glob('buildtools*.log'))):
             lines = logfile.read_text(errors='replace').splitlines()
             # Startup failures can scroll out of the tail during world generation.
             excerpt = set(range(min(60, len(lines)))) | set(range(max(0, len(lines)-100), len(lines)))

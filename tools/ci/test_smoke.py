@@ -1,11 +1,53 @@
 import tempfile
 from pathlib import Path
+import subprocess
 import tomllib
 import unittest
 from unittest.mock import patch
 import smoke
 
 class RuntimeFixtureTests(unittest.TestCase):
+    def test_buildtools_retries_maven_rate_limit_only(self):
+        for error in ('status code: 429', 'compilation failed'):
+            with self.subTest(error=error), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+
+                def build(command, **kwargs):
+                    if '-U' not in kwargs['env'].get('MAVEN_ARGS', ''):
+                        kwargs['stdout'].write(error)
+                        raise subprocess.CalledProcessError(1, command)
+
+                with patch.object(smoke.subprocess, 'run', side_effect=build) as run, \
+                        patch.object(smoke.time, 'sleep'), patch.dict(smoke.os.environ, {'MAVEN_ARGS': '-ntp'}):
+                    if error.startswith('status code'):
+                        smoke.build_spigot(root, '1.21.5', '/java21', root)
+                        self.assertEqual(run.call_count, 2)
+                        self.assertEqual(run.call_args.kwargs['env']['MAVEN_ARGS'], '-ntp -U')
+                        self.assertTrue((root / 'buildtools-retry.log').is_file())
+                    else:
+                        with self.assertRaises(subprocess.CalledProcessError):
+                            smoke.build_spigot(root, '1.21.5', '/java21', root)
+                        self.assertEqual(run.call_count, 1)
+
+    def test_spigot_retries_only_when_a_runtime_library_cannot_be_fetched(self):
+        for log in (
+            "Failed to load runtime library group:artifact:version: Failed to download library 'group:artifact:version'",
+            'NoClassDefFoundError: kotlin/Unit',
+        ):
+            with self.subTest(log=log), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                (root / 'boot-1.log').write_text(log)
+                passed = {'result': 'PASS PunisherX', 'log': 'boot-1-retry.log'}
+                with patch.object(smoke, 'boot', side_effect=[smoke.ServerNotReady(), passed]) as boot, \
+                        patch.object(smoke.time, 'sleep'):
+                    if log.startswith('Failed to load'):
+                        self.assertEqual(smoke.boot_with_retry(root, {}, 'spigot', '1.21.11', 1), passed)
+                        boot.assert_called_with(root, {}, 'spigot', '1.21.11', 1, retry=True)
+                    else:
+                        with self.assertRaises(smoke.ServerNotReady):
+                            smoke.boot_with_retry(root, {}, 'spigot', '1.21.11', 1)
+                        self.assertEqual(boot.call_count, 1)
+
     def test_spigot_buildtools_wrong_version_cannot_be_substituted(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
@@ -53,5 +95,6 @@ class RuntimeFixtureTests(unittest.TestCase):
                     smoke.configure(run,p,'paper')
                 self.assertIn('online-mode='+('false' if name=='LoginCoreX' else 'true'),(run/'server.properties').read_text())
                 self.assertIn('server-ip=127.0.0.1',(run/'server.properties').read_text())
+                self.assertEqual((run / 'config/paper-global.yml').read_text(), 'spark:\n  enabled: false\n')
 
 if __name__ == '__main__': unittest.main()

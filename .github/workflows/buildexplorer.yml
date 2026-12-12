@@ -64,7 +64,7 @@ jobs:
     needs: verify
     if: needs.verify.outputs.has_snapshot == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       max-parallel: 6
@@ -111,7 +111,7 @@ jobs:
         path: |-
           runtime/**/report.json
           runtime/**/boot-*.log
-          runtime/**/buildtools.log
+          runtime/**/buildtools*.log
           runtime/**/probe-result.txt
         if-no-files-found: error
         retention-days: 14
