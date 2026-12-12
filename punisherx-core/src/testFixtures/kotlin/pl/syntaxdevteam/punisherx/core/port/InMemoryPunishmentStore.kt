@@ -63,6 +63,15 @@ class InMemoryPunishmentStore : PunishmentStore {
                 .sortedWith(compareBy<Punishment> { it.issuedAt }.thenBy { it.id.value.toString() })
         }
 
+    override suspend fun findHistory(target: PunishmentTarget, page: PageRequest): ReadResult<HistoryPage> =
+        read {
+            val all = byId.values
+                .filter { it.target == target }
+                .sortedWith(compareByDescending<Punishment> { it.issuedAt }.thenByDescending { it.id.value.toString() })
+            val items = all.drop(page.offset).take(page.limit)
+            HistoryPage(items, all.size > page.offset + items.size)
+        }
+
     private fun <T> read(query: () -> T): ReadResult<T> {
         if (failure != Failure.NONE) return ReadResult.Unavailable(outage())
         return ReadResult.Found(synchronized(lock, query))

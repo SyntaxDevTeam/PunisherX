@@ -17,6 +17,8 @@ import pl.syntaxdevteam.punisherx.api.punishment.PunishmentTarget
 import pl.syntaxdevteam.punisherx.api.punishment.PunishmentType
 import pl.syntaxdevteam.punisherx.common.message.Message
 import pl.syntaxdevteam.punisherx.common.message.MessageKeys
+import pl.syntaxdevteam.punisherx.core.port.HistoryPage
+import pl.syntaxdevteam.punisherx.core.port.PageRequest
 import pl.syntaxdevteam.punisherx.core.port.PermissionState
 import pl.syntaxdevteam.punisherx.core.port.PlatformPorts
 import pl.syntaxdevteam.punisherx.core.port.PunishmentStore
@@ -72,6 +74,9 @@ class PunishmentService(
     private val settings: ModerationSettings = ModerationSettings(),
 ) {
 
+    /** Snapshots of active punishments; storage stays the authority (SK2-04). */
+    private val cache = ActivePunishmentCache(ports.clock, settings.maxStateAge, settings.cacheCapacity)
+
     /** Bans [BanRequest.target]; see the class description for the order of checks. */
     suspend fun ban(request: BanRequest): OperationResult<Punishment> {
         val operation = request.operationId
@@ -95,11 +100,15 @@ class PunishmentService(
         return when (val written = store.insert(punishment, operation)) {
             is WriteResult.Written -> {
                 ports.logger.info("Recorded ${written.value} by operation $operation")
+                cache.recordCommitted(written.value)
                 OperationResult.Committed(operation, written.value, enforceBan(written.value))
             }
             // A retry of a stored operation: the stored ban is the answer. Disconnecting is enforcement of a state,
             // not a one-off effect, so a still-connected banned player is disconnected again (SK2-03).
-            is WriteResult.AlreadyWritten -> OperationResult.Committed(operation, written.value, enforceBan(written.value))
+            is WriteResult.AlreadyWritten -> {
+                cache.recordCommitted(written.value)
+                OperationResult.Committed(operation, written.value, enforceBan(written.value))
+            }
             is WriteResult.NotWritten -> {
                 ports.logger.error("BAN by operation $operation was not recorded", written.cause)
                 OperationResult.Rejected(operation, OperationError(ErrorCode.STORAGE_UNAVAILABLE))
@@ -112,28 +121,54 @@ class PunishmentService(
     }
 
     /**
-     * Decides whether [player] may connect to this node now. An active ban that applies here refuses the
-     * connection; when the state cannot be read, [ModerationSettings.unknownStatePolicy] decides (F-01).
+     * Decides whether [player] may connect to this node now. Storage is asked first and its answer refreshes the
+     * cache. When storage cannot be read, a ban known from the cache refuses the connection, a reliable cached
+     * snapshot without a ban admits it, and otherwise [ModerationSettings.unknownStatePolicy] decides (F-01).
      */
     suspend fun checkLogin(player: PlayerId): LoginDecision {
+        val target = PunishmentTarget.Player(player)
+        val ticket = cache.beginLoad()
         val now = ports.clock.instant()
-        return when (val active = store.findActive(PunishmentTarget.Player(player), now)) {
-            is ReadResult.Found -> {
-                val ban = strongestBan(active.value, now)
-                if (ban == null) LoginDecision.Allowed(stateKnown = true) else LoginDecision.Denied(banScreen(ban), ban)
+        val active = store.findActive(target, now)
+        if (active is ReadResult.Found) {
+            cache.completeLoad(target, ticket, active.value)
+            val ban = strongestBan(active.value, now)
+            return if (ban == null) LoginDecision.Allowed(stateKnown = true) else LoginDecision.Denied(banScreen(ban), ban)
+        }
+        val cause = (active as ReadResult.Unavailable).cause.javaClass.simpleName
+        val known = cache.snapshot(target)
+        if (known is CachedState.Known) {
+            // A punishment known to be active is enforced in every mode, until its own expiry (F-01, F-02).
+            strongestBan(known.active, now)?.let { ban ->
+                ports.logger.warn("Login of $player refused by cached ${ban.id}: storage unavailable ($cause)")
+                return LoginDecision.Denied(banScreen(ban), ban)
             }
-            is ReadResult.Unavailable -> when (settings.unknownStatePolicy) {
-                UnknownStatePolicy.DENY -> {
-                    ports.logger.warn("Login of $player refused: punishment state unavailable (${active.cause.javaClass.simpleName})")
-                    LoginDecision.Denied(Message(MessageKeys.LOGIN_STATE_UNAVAILABLE), null)
-                }
-                UnknownStatePolicy.ALLOW -> {
-                    ports.logger.warn("Login of $player allowed without a known punishment state (F-01 ALLOW)")
-                    LoginDecision.Allowed(stateKnown = false)
-                }
+            if (known.reliable) return LoginDecision.Allowed(stateKnown = true)
+        }
+        return when (settings.unknownStatePolicy) {
+            UnknownStatePolicy.DENY -> {
+                ports.logger.warn("Login of $player refused: punishment state unavailable ($cause)")
+                LoginDecision.Denied(Message(MessageKeys.LOGIN_STATE_UNAVAILABLE), null)
+            }
+            UnknownStatePolicy.ALLOW -> {
+                ports.logger.warn("Login of $player allowed without a known punishment state (F-01 ALLOW)")
+                LoginDecision.Allowed(stateKnown = false)
             }
         }
     }
+
+    /**
+     * What memory knows about [target], without reading storage: for hot paths and connected players (F-02).
+     * [CachedState.Unknown] is never "no punishment".
+     */
+    fun cachedState(target: PunishmentTarget): CachedState = cache.snapshot(target)
+
+    /** Drops the cached snapshot of [target], for example when its session on this node ends. */
+    fun forgetCached(target: PunishmentTarget) = cache.forget(target)
+
+    /** Reads one page of the history of [target], newest first; storage failures are returned, never hidden. */
+    suspend fun history(target: PunishmentTarget, page: PageRequest): ReadResult<HistoryPage> =
+        store.findHistory(target, page)
 
     /** Disconnects the target's session on this node when [ban] restricts it here and now. */
     private suspend fun enforceBan(ban: Punishment): List<EffectReport> {

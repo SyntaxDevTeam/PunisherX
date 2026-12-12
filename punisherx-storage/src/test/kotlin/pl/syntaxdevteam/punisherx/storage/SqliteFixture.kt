@@ -20,6 +20,15 @@ internal class SqliteFixture(private val file: Path) : AutoCloseable {
         return SyntaxDbIdentityStore(db, pool).also { it.createSchema() }
     }
 
+    /** Opens a new connection to the same file for punishment records, like another start of the server. */
+    fun punishmentStore(): SyntaxDbPunishmentStore {
+        val db = Database.create(DatabaseType.SQLITE) { file = this@SqliteFixture.file.toString() }
+        db.start()
+        val pool = Executors.newFixedThreadPool(2)
+        opened += db to pool
+        return SyntaxDbPunishmentStore(db, pool).also { it.createSchema() }
+    }
+
     /** Closes the databases but keeps the pools, so adapters see a database failure rather than a rejected task. */
     fun closeDatabases() {
         opened.forEach { (db, _) -> db.close() }

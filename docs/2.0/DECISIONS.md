@@ -1024,6 +1024,34 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 - **Weryfikacja:** `BanServiceTest` (15: uprawnienia, ochrona, walidacja, błędy bazy, `Unknown` + ponowienie, równoległość, czas, zakres,
   restart na tym samym magazynie, polityka F-01).
 
+#### SK2-04. Historia kar w porcie trwałości i cache aktywnych kar w core
+
+- **Status:** zatwierdzone przez agenta (delegacja właściciela 2026-12-09). **Data:** 2026-12-12 (II.2b).
+- **Decyzja:**
+  1. Port `PunishmentStore.findHistory(target, PageRequest)` → `HistoryPage(items, hasMore)`: wszystkie kary dokładnie tego celu (każdy typ
+     i zakres, także wygasłe i KICK), od najnowszej (`issued_at DESC, id DESC`). Stronicowanie `offset/limit` (limit 1–500); `hasMore` z jednego
+     wiersza ponad stronę (bez `COUNT`). Indeks celu rozszerzony o `issued_at`. Kontrakt w `PunishmentStoreContract` (fałszywka i SQLite).
+  2. Cache `core/moderation/ActivePunishmentCache` (wewnątrz `PunishmentService`): migawka aktywnych kar per cel. Wypełniają go wyłącznie udany
+     odczyt bazy (`checkLogin`) i potwierdzony zapis (`Written`/`AlreadyWritten`, scalany do migawki albo tworzący migawkę „niepełną”).
+     Odczyt `Unavailable` nigdy nie trafia do cache (§8 zasada 1).
+  3. Spójność (§8 zasady 4–5): odczyt bierze bilet (numer ostatniego zapisu + czas startu); wynik jest odrzucany, gdy po bilecie zapisano karę
+     tego celu, gdy informację o takim zapisie usunięto z cache (eksmisja/`forget` podnosi próg) albo gdy opublikowano nowszy odczyt.
+  4. Wygaśnięcie wyłącznie wg `expiresAt` przy odczycie; brak TTL wpisów; kara stała nie znika z powodu cache. Limit liczby celów (LRU,
+     domyślnie 10 000, `ModerationSettings.cacheCapacity`) – wartość startowa do pomiarów (B-05). `forget` przy końcu sesji (II.2c).
+  5. Logowanie: baza pierwsza (autorytet). Przy `Unavailable`: ban znany z cache odmawia zawsze (także przy `ALLOW`) do swojego `expiresAt`;
+     pełna migawka nie starsza niż `max-state-age` (domyślnie 60 s, limit 10 min, `ModerationSettings.maxStateAge`) = wiarygodny stan → wpuszczenie
+     (`stateKnown=true`); w pozostałych przypadkach polityka F-01.
+  6. `PunisherXCore.cachedState(target)` (bez bazy; `CachedState.Unknown` ≠ brak kary) dla gorących ścieżek i graczy połączonych (F-02, F-04),
+     `forgetCached`, `history`.
+- **Uzasadnienie:** §6 Skok II strategii (baza autorytetem, cache nie jest drugim źródłem prawdy), DECISIONS §3 (F-01, F-02, definicja wiarygodnego
+  stanu, granica 2), stary plan §8 (zasady 1–5, 7), decyzja 10 (jeden identyfikator dla stanu i historii).
+- **Rozważone alternatywy:** Caffeine w core – odłożone (dodatkowa biblioteka do pobrania przez każdą platformę, a potrzebny jest tylko limit LRU
+  i koordynacja wersji, których Caffeine i tak nie daje); samo unieważnianie po zapisie – odrzucone (spóźniony odczyt przywróciłby stary stan,
+  §8 zasada 5); stronicowanie po kluczu (keyset) – odłożone do API historii (III), offset wystarcza dla GUI/komend; odczyt logowania najpierw
+  z cache – odrzucone (cache nie widzi kar z innych węzłów do czasu uzgadniania, II.8/VI.2).
+- **Weryfikacja:** `ActivePunishmentCacheTest` (9), `BanCacheAndHistoryTest` (7), kontrakt historii (+4 na fałszywce i SQLite),
+  `BanRestartTest` (2: restart na pliku SQLite, awaria bazy po restarcie).
+
 ## 9. Historia zmian
 
 | Data | Zmiana |
@@ -1039,3 +1067,4 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 | 2026-12-12 | II.1a: SK2-01 (model tożsamości, autorytetu i rozpoznawania celu w core). |
 | 2026-12-12 | II.1b: SK2-02 (trwałe wiązanie tożsamości, rejestr nicków w SyntaxDB, start tożsamości w Paper). |
 | 2026-12-12 | II.2a: SK2-03 (usługa kar w core, przekrój BAN: decyzja, zapis, efekt, bramka logowania). |
+| 2026-12-12 | II.2b: SK2-04 (historia kar w porcie trwałości, cache aktywnych kar w core). |

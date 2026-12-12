@@ -11,6 +11,8 @@ import pl.syntaxdevteam.punisherx.api.punishment.PunishmentScope
 import pl.syntaxdevteam.punisherx.api.punishment.PunishmentTarget
 import pl.syntaxdevteam.punisherx.api.punishment.PunishmentType
 import pl.syntaxdevteam.punisherx.api.punishment.ServerId
+import pl.syntaxdevteam.punisherx.core.port.HistoryPage
+import pl.syntaxdevteam.punisherx.core.port.PageRequest
 import pl.syntaxdevteam.punisherx.core.port.PunishmentStore
 import pl.syntaxdevteam.punisherx.core.port.ReadResult
 import pl.syntaxdevteam.punisherx.core.port.WriteResult
@@ -46,7 +48,8 @@ class SyntaxDbPunishmentStore(
                 issued_at BIGINT NOT NULL, expires_at BIGINT)""",
         )
         database.execute(
-            "CREATE INDEX IF NOT EXISTS idx_${PUNISHMENTS}_target ON $PUNISHMENTS (target_kind, target_realm, target_value)",
+            "CREATE INDEX IF NOT EXISTS idx_${PUNISHMENTS}_target ON $PUNISHMENTS " +
+                "(target_kind, target_realm, target_value, issued_at)",
         )
         database.execute(
             """CREATE TABLE IF NOT EXISTS $OPERATIONS (
@@ -73,6 +76,17 @@ class SyntaxDbPunishmentStore(
                 "AND (expires_at IS NULL OR expires_at > ?) ORDER BY issued_at, id",
             listOf<Any>(target.kind.name, realm, value) + sessionBound + at.toEpochMilli(),
         ).map { it.toPunishment() }
+    }
+
+    override suspend fun findHistory(target: PunishmentTarget, page: PageRequest): ReadResult<HistoryPage> = offThread.read {
+        val (realm, value) = target.columns()
+        // One row past the page tells whether older records follow, without a separate COUNT query.
+        val rows = database.query(
+            "SELECT * FROM $PUNISHMENTS WHERE target_kind = ? AND target_realm = ? AND target_value = ? " +
+                "ORDER BY issued_at DESC, id DESC LIMIT ? OFFSET ?",
+            listOf<Any>(target.kind.name, realm, value, page.limit + 1, page.offset),
+        ).map { it.toPunishment() }
+        HistoryPage(rows.take(page.limit), rows.size > page.limit)
     }
 
     private fun insertBlocking(punishment: Punishment, operation: OperationId): WriteResult<Punishment> {

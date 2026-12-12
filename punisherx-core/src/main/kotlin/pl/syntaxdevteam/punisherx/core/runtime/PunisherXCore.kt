@@ -7,9 +7,12 @@ import pl.syntaxdevteam.punisherx.api.platform.CapabilityCatalog
 import pl.syntaxdevteam.punisherx.api.punishment.Punishment
 import pl.syntaxdevteam.punisherx.api.punishment.PunishmentTarget
 import pl.syntaxdevteam.punisherx.core.moderation.BanRequest
+import pl.syntaxdevteam.punisherx.core.moderation.CachedState
 import pl.syntaxdevteam.punisherx.core.moderation.LoginDecision
 import pl.syntaxdevteam.punisherx.core.moderation.ModerationSettings
 import pl.syntaxdevteam.punisherx.core.moderation.PunishmentService
+import pl.syntaxdevteam.punisherx.core.port.HistoryPage
+import pl.syntaxdevteam.punisherx.core.port.PageRequest
 import pl.syntaxdevteam.punisherx.core.port.PlatformPorts
 import pl.syntaxdevteam.punisherx.core.port.PunishmentStore
 import pl.syntaxdevteam.punisherx.core.port.ReadResult
@@ -80,6 +83,24 @@ class PunisherXCore private constructor(
     suspend fun checkLogin(player: PlayerId): LoginDecision {
         requireRunning()
         return punishments.checkLogin(player)
+    }
+
+    /** What memory knows about [target] now, without storage; see [PunishmentService.cachedState]. */
+    fun cachedState(target: PunishmentTarget): CachedState {
+        requireRunning()
+        return punishments.cachedState(target)
+    }
+
+    /** Drops the cached snapshot of [target]; adapters call it when the target's session ends. */
+    fun forgetCached(target: PunishmentTarget) {
+        requireRunning()
+        punishments.forgetCached(target)
+    }
+
+    /** One page of the history of [target], newest first; see [PunishmentService.history]. */
+    suspend fun history(target: PunishmentTarget, page: PageRequest): ReadResult<HistoryPage> {
+        requireRunning()
+        return punishments.history(target, page)
     }
 
     /** Ends the use of the ports. Calling it again does nothing; every other method then throws. */

@@ -71,6 +71,43 @@ sealed class WriteResult<out T> {
 }
 
 /**
+ * One page of a history read: skip [offset] records counted from the newest, return at most [limit].
+ * Offsets count records, so a punishment recorded between two page reads shifts later pages by one; readers
+ * that need a stable listing re-read from the first page.
+ */
+class PageRequest(val offset: Int, val limit: Int) {
+
+    init {
+        require(offset >= 0) { "Page offset must not be negative" }
+        require(limit in 1..MAX_LIMIT) { "Page limit must be between 1 and $MAX_LIMIT" }
+    }
+
+    override fun equals(other: Any?): Boolean = other is PageRequest && other.offset == offset && other.limit == limit
+
+    override fun hashCode(): Int = 31 * offset + limit
+
+    override fun toString(): String = "PageRequest(offset=$offset, limit=$limit)"
+
+    companion object {
+        /** Largest page a single read may return. */
+        const val MAX_LIMIT: Int = 500
+
+        /** The first [limit] records. */
+        fun first(limit: Int): PageRequest = PageRequest(0, limit)
+    }
+}
+
+/** A page of punishment history, newest first; [hasMore] is `true` when older records follow this page. */
+class HistoryPage(val items: List<Punishment>, val hasMore: Boolean) {
+
+    override fun equals(other: Any?): Boolean = other is HistoryPage && other.items == items && other.hasMore == hasMore
+
+    override fun hashCode(): Int = 31 * items.hashCode() + hasMore.hashCode()
+
+    override fun toString(): String = "HistoryPage(${items.size} items, hasMore=$hasMore)"
+}
+
+/**
  * Port: durable punishment records (implemented by the storage adapter over SyntaxDB, I.5).
  *
  * Storage keeps data and keeps it consistent; it never decides whether a punishment is allowed and never calls
@@ -101,4 +138,12 @@ interface PunishmentStore {
      * time, then by the text form of the identifier (the same as unsigned byte order of the UUID).
      */
     suspend fun findActive(target: PunishmentTarget, at: Instant): ReadResult<List<Punishment>>
+
+    /**
+     * Returns the history of exactly [target]: every punishment ever recorded for it, of every type and scope,
+     * including expired and session-bound ones (decision 10: one identifier for active state and history).
+     * Order: newest issue time first, then by the text form of the identifier, descending. Nothing is ever
+     * left out because of the current time.
+     */
+    suspend fun findHistory(target: PunishmentTarget, page: PageRequest): ReadResult<HistoryPage>
 }
