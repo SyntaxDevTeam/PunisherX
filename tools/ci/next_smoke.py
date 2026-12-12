@@ -1,7 +1,9 @@
 """Smoke test of the PunisherX 2.0 skeleton (punisherx-paper-next) on a real Paper server.
 
-Starts Paper with the plugin, waits for the core start-up message, sends `stop`, and requires
-a clean exit, the core stop message and no class-loading or plugin faults in the log.
+Starts Paper with the plugin, waits for the core start-up message, runs the BAN slice through the
+temporary console command (ban of a fixed account, then its history), sends `stop`, and requires
+a clean exit, the core stop message, the recorded ban in the history and no class-loading or
+plugin faults in the log.
 Never publishes anything; it only reads the built jar and downloads the Paper server.
 """
 import argparse
@@ -19,6 +21,11 @@ from smoke import runtime_faults, server_jar
 STARTED = 'PunisherX core started'
 STOPPED = 'PunisherX core stopped'
 READY = 'Done ('
+SMOKE_TARGET = '00000000-0000-0000-0000-0000000005e0'
+SCENARIO = [f'pxnext ban {SMOKE_TARGET} 1h smoke test', f'pxnext history {SMOKE_TARGET}']
+BAN_RECORDED = 'BAN recorded: BAN'
+HISTORY_DONE = 'History of '
+HISTORY_ONE = 'page 1: 1 entries'
 
 
 def candidate_jar(root=ROOT):
@@ -37,9 +44,25 @@ def verdict(log, exit_code):
         problems.append(f'missing "{STARTED}"')
     if STOPPED not in log:
         problems.append(f'missing "{STOPPED}"')
+    if BAN_RECORDED not in log:
+        problems.append(f'missing "{BAN_RECORDED}" (console BAN scenario)')
+    if HISTORY_ONE not in log:
+        problems.append(f'missing "{HISTORY_ONE}" (history after BAN)')
     if runtime_faults(log):
         problems.append('runtime fault pattern found in log')
     return problems
+
+
+def send(proc, command):
+    if proc.poll() is None:
+        proc.stdin.write(command + '\n')
+        proc.stdin.flush()
+
+
+def wait_for(proc, log_path, marker, timeout):
+    deadline = time.time() + timeout
+    while time.time() < deadline and proc.poll() is None and marker not in log_path.read_text():
+        time.sleep(0.5)
 
 
 def run(version, jar, java='java', timeout=300):
@@ -57,6 +80,9 @@ def run(version, jar, java='java', timeout=300):
             while time.time() < deadline and proc.poll() is None and READY not in log_path.read_text():
                 time.sleep(1)
             time.sleep(2)
+            for command in SCENARIO:
+                send(proc, command)
+                wait_for(proc, log_path, HISTORY_DONE if command.startswith('pxnext history') else BAN_RECORDED, 30)
             if proc.poll() is None:
                 proc.stdin.write('stop\n')
                 proc.stdin.flush()

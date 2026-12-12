@@ -31,6 +31,15 @@ object MessageKeys {
     /** A duration-shaped argument that is zero, negative or too long. */
     val DURATION_OUT_OF_RANGE: MessageKey = key("duration.out-of-range")
 
+    /** Screen of a permanently banned player (disconnect and refused login). Arguments: `reason`. */
+    val BAN_SCREEN_PERMANENT: MessageKey = key("punishment.ban.screen.permanent")
+
+    /** Screen of a temporarily banned player. Arguments: `reason`, `expires_at` (ISO-8601 instant). */
+    val BAN_SCREEN_TEMPORARY: MessageKey = key("punishment.ban.screen.temporary")
+
+    /** Login refused because the punishment state could not be read (decision F-01). */
+    val LOGIN_STATE_UNAVAILABLE: MessageKey = key("login.state-unavailable")
+
     /** Every declared key, in declaration order. */
     val all: List<MessageKey>
         get() = registered.values.toList()

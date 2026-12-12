@@ -144,4 +144,50 @@ abstract class PunishmentStoreContract {
         assertEquals(listOf(ban), found(runSuspend { store.findActive(player, now) }))
         assertEquals(listOf(banIp), found(runSuspend { store.findActive(address, now) }))
     }
+
+    @Test
+    fun `history of a target without punishments is an empty last page`() {
+        val store = newStore()
+
+        assertEquals(HistoryPage(emptyList(), hasMore = false), found(runSuspend { store.findHistory(player, PageRequest.first(10)) }))
+    }
+
+    @Test
+    fun `history keeps every punishment newest first, expired and kicks included`() {
+        val store = newStore()
+        val expired = store.store(punishment(issuedAt = now.minus(Duration.ofDays(3)), expiresAt = now.minus(Duration.ofDays(2))))
+        val kick = store.store(punishment(type = PunishmentType.KICK, issuedAt = now.minus(Duration.ofDays(1)), expiresAt = null))
+        val sameTimeA = store.store(punishment(type = PunishmentType.MUTE, id = PunishmentId.of(UUID.fromString("a0000000-0000-4000-8000-000000000000"))))
+        val sameTimeB = store.store(punishment(id = PunishmentId.of(UUID.fromString("b0000000-0000-4000-8000-000000000000"))))
+        val fromFastClock = store.store(punishment(issuedAt = now.plus(Duration.ofMinutes(2))))
+
+        val page = found(runSuspend { store.findHistory(player, PageRequest.first(PageRequest.MAX_LIMIT)) })
+
+        assertEquals(HistoryPage(listOf(fromFastClock, sameTimeB, sameTimeA, kick, expired), hasMore = false), page)
+    }
+
+    @Test
+    fun `history is read in pages`() {
+        val store = newStore()
+        val all = (1..5).map { store.store(punishment(issuedAt = now.minus(Duration.ofMinutes(it.toLong())))) }
+
+        assertEquals(HistoryPage(all.subList(0, 2), hasMore = true), found(runSuspend { store.findHistory(player, PageRequest(0, 2)) }))
+        assertEquals(HistoryPage(all.subList(2, 4), hasMore = true), found(runSuspend { store.findHistory(player, PageRequest(2, 2)) }))
+        assertEquals(HistoryPage(all.subList(4, 5), hasMore = false), found(runSuspend { store.findHistory(player, PageRequest(4, 2)) }))
+        assertEquals(HistoryPage(all.subList(3, 5), hasMore = false), found(runSuspend { store.findHistory(player, PageRequest(3, 2)) }))
+        assertEquals(HistoryPage(emptyList(), hasMore = false), found(runSuspend { store.findHistory(player, PageRequest(9, 2)) }))
+    }
+
+    @Test
+    fun `history matches the exact target only`() {
+        val store = newStore()
+        val ban = store.store(punishment())
+        val offlineTwin = PunishmentTarget.Player(PlayerId.of(Realm.of("offline"), player.id.uuid))
+        store.store(punishment(target = offlineTwin))
+        val address = PunishmentTarget.Address(IpAddress.of(byteArrayOf(198.toByte(), 51, 100, 7)))
+        val banIp = store.store(punishment(type = PunishmentType.BAN_IP, target = address))
+
+        assertEquals(listOf(ban), found(runSuspend { store.findHistory(player, PageRequest.first(10)) }).items)
+        assertEquals(listOf(banIp), found(runSuspend { store.findHistory(address, PageRequest.first(10)) }).items)
+    }
 }

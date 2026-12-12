@@ -939,6 +939,139 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 - **Rozważone alternatywy:** dopisanie `paper-next` do `products.json` – odrzucone (sonda 1.x, kanały snapshot/publikacja).
 - **Weryfikacja:** `test_next_smoke.py` (werdykt), lokalnie Paper 1.20.6 build 151 i 1.21.1 build 133 – OK.
 
+### 8.2. Skok II — silnik kar, tożsamość, trwałość
+
+#### SK2-01. Model tożsamości, autorytetu i rozpoznawania celu w core
+
+- **Status:** zatwierdzone przez agenta (delegacja właściciela 2026-12-09). **Data:** 2026-12-12 (II.1a).
+- **Decyzja:**
+  1. `common/identity/IdentityText` – jedyny parser tekstu: literały IPv4/IPv6 (bez DNS; IPv4 bez zer wiodących; IPv6 z `::`,
+     ogonem IPv4 i strefą `%…` odrzucaną; IPv4-mapped → IPv4), UUID tylko w postaci 8-4-4-4-12, nick `[A-Za-z0-9_]{3,16}` (TZ-03, TZ-07, decyzja 34).
+  2. `core/identity/IdentityPolicy` – czysta funkcja (ustawienia + fakty platformy + zapisane wiązanie → `IdentityContext`
+     albo `IdentityProblem`). Reguły 1.x (TZ-01/02) zachowane: `auto` wg `online-mode`; `online`/`offline` muszą zgadzać się z trybem;
+     domyślny realm: `online` dla ONLINE, inaczej id serwera lub `network`; wiązanie = realm + przestrzeń
+     (`AUTHENTICATED` dla ONLINE i TRUSTED_PROXY, `UNAUTHENTICATED` dla OFFLINE); pierwsze zapisane wiązanie wygrywa, brak jawnego realm → dziedziczenie.
+     Zmiany względem 1.x: `trusted-proxy` wymaga `online-mode=false`, a raport adaptera `ForwardingState` (`ABSENT` → odmowa startu,
+     `UNKNOWN` → ostrzeżenie) poprawia U-46 (decyzja 33); realm `online` zastrzeżony dla UUID uwierzytelnionych, bo w 2.0 `PlayerId` = realm + UUID
+     bez przestrzeni (w 1.x przestrzeń była częścią domeny bazy).
+  3. `core/identity/TargetResolver` – jedyne miejsce rozpoznawania celu (komendy, GUI, API, proxy): literał IP (tylko gdy komenda przyjmuje adres),
+     `realm:uuid` lub UUID (realm węzła), nick jedynej bieżącej sesji; kilka sesji → `Ambiguous`; brak sesji → rejestr obserwacji
+     daje `Unconfirmed` z kandydatami (konta używające nadal nicku najpierw), wybór tylko przez `confirm` spośród oferowanych.
+     Błąd odczytu → `Unavailable` (nigdy „nieznany”, U-14). `ResolutionSource` trafi do decyzji kary (poprawka TZ-04, II.2).
+  4. Port `IdentityObservations` (rejestr nicków, TZ-05) z kontraktem `IdentityObservationsContract` i fałszywką w testFixtures:
+     starsza obserwacja nie zmienia bieżącego nicku, ale trafia do historii nazw; konta nigdy nie są scalane; realmy rozdzielne.
+- **Uzasadnienie:** §6 Skok II (jeden model tożsamości, nick nie jest identyfikatorem, nieznany/niejednoznaczny cel, zmiany nicku, IPv4/IPv6),
+  decyzje 32–34. Czyste reguły w core są testowalne bez Minecrafta i wspólne dla wszystkich platform.
+- **Rozważone alternatywy:** Guava `InetAddresses` w common – odrzucone (zależność tylko dla jednej funkcji, Guava niedostępna na każdej platformie
+  w tej samej wersji); `InetAddress.getByName` – odrzucone (może wykonać DNS); automatyczny wybór konta z rejestru przy jednym kandydacie –
+  odrzucone (nick może być ponownie użyty, decyzja 32); przestrzeń jako część `PlayerId` – odrzucone (zmiana publicznego API bez potrzeby, realm wystarcza).
+- **Poza zakresem:** zapis wiązania i rejestru w SyntaxDB oraz zapis obserwacji przy wejściu w Paper – II.1b; migracja kont – III.6 (decyzja 38);
+  odrzucanie BANIP adresów proxy/pętli – II.6.
+- **Weryfikacja:** `IdentityTextTest` (6), `IdentityPolicyTest` (8), `TargetResolverTest` (9), `InMemoryIdentityObservationsTest` (8, w tym kontrakt).
+
+#### SK2-02. Trwałe wiązanie tożsamości, rejestr nicków w SyntaxDB i start tożsamości w Paper
+
+- **Status:** zatwierdzone przez agenta (delegacja właściciela 2026-12-09). **Data:** 2026-12-12 (II.1b).
+- **Decyzja:**
+  1. Port `IdentityBindingStore` (`load`, `bindIfAbsent`) + kontrakt `IdentityBindingStoreContract` i fałszywka (z symulacją przegranego wyścigu).
+     `core/identity/IdentityStartup.establish` – jedyna procedura startu tożsamości: odczyt wiązania → `IdentityPolicy` → zapis, a przy przegranym
+     wyścigu ponowne `resolve` z wiązaniem zwycięzcy. Błąd odczytu/zapisu → `StorageUnavailable` (start zatrzymany, bez zgadywania domeny, U-14).
+  2. `SyntaxDbIdentityStore` (moduł storage) implementuje oba porty. Wiązanie: jeden wiersz pod stałym kluczem `slot = 1` – o wyścigu decyduje klucz główny
+     (pierwszy zatwierdzony INSERT wygrywa, przegrany odczytuje zwycięzcę). Rejestr: `punisherx_identity_current` (bieżąca nazwa konta; CAS przez
+     `UPDATE … WHERE observed_at <= ?`, więc stan tylko idzie naprzód w czasie) i `punisherx_identity_names` (historia nazw, klucz `name_key` małymi
+     literami, indeks `(realm, name_key)`). Zapis obserwacji jest idempotentny, więc konflikt równoległego pierwszego INSERT jest ponawiany (do 5 prób).
+     Wspólny `OffThread` (wykonanie JDBC na puli) używany też przez `SyntaxDbPunishmentStore`.
+  3. `punisherx-paper-next`: ustawienia `identity.authority`/`identity.realm` z `config.yml` (brak → `auto`); `ForwardingState` z plików serwera:
+     `config/paper-global.yml` `proxies.velocity.enabled` lub `spigot.yml` `settings.bungeecord` = true → `VERIFIED`; oba false → `ABSENT`;
+     brak pliku/klucza lub błąd YAML → `UNKNOWN`. Start czeka na `IdentityStartup` (limit 30 s) i wyłącza wtyczkę przy odrzuceniu; realm sesji
+     pochodzi z kontekstu tożsamości (usunięty lokalny realm `offline` z `PaperSessions`). Obserwacja nicku zapisywana asynchronicznie przy
+     `PlayerJoinEvent` (MONITOR); błąd tylko logowany – rejestr daje podpowiedzi i nie blokuje wejścia. `serverId = null` (Paper nie ma jeszcze id serwera
+     – konfiguracja w Skoku VII), więc domyślny realm offline to `network`.
+- **Uzasadnienie:** TZ-02/TZ-05/TZ-09, decyzje 32–33: jedna domena tożsamości na bazę, nick tylko jako podpowiedź, poprawna kolejność zapisów przy
+  równoległości; reguły zostają w core, adaptery tylko zbierają fakty i przechowują dane.
+- **Rozważone alternatywy:** `INSERT … ON CONFLICT`/`ON DUPLICATE KEY` – odrzucone (składnia zależna od silnika; SyntaxDB obsługuje kilka dialektów);
+  wiązanie jako wiersz w ogólnej tabeli ustawień – odrzucone (brak takiej tabeli w 2.0, osobna tabela jest prostsza w migracji);
+  `Server.spigot().getPaperConfig()` – odrzucone (przestarzałe API, w nowych wersjach niepełne); zapis obserwacji w `AsyncPlayerPreLoginEvent` –
+  odrzucone (wejście może być jeszcze odrzucone, a obserwacja ma potwierdzać faktyczne połączenie).
+- **Weryfikacja:** `IdentityStartupTest` (6), `InMemoryIdentityBindingStoreTest` (4), `SyntaxDbIdentityBindingTest` (7), `SyntaxDbIdentityObservationsTest` (8),
+  `PaperIdentityTest` (4); smoke Paper 1.21.1 – start i zatrzymanie z ustaloną tożsamością.
+
+#### SK2-03. Usługa kar w core: pionowy przekrój BAN (decyzja, zapis, efekt, bramka logowania)
+
+- **Status:** zatwierdzone przez agenta (delegacja właściciela 2026-12-09). **Data:** 2026-12-12 (II.2a).
+- **Decyzja:**
+  1. Jedna usługa `core/moderation/PunishmentService` (wołana przez `PunisherXCore.ban`/`checkLogin`); kolejne typy dochodzą jako jej metody.
+     Kolejność: walidacja → uprawnienie wykonawcy → ochrona celu → trwały zapis z `OperationId` → efekty. Cel jest już kontem (`PlayerId`);
+     rozpoznanie nicku robi wcześniej `TargetResolver`.
+  2. Uprawnienia: `punisherx.cmd.<typ>` dla gracza-wykonawcy (`UNKNOWN` = odmowa). Konsola, `Automatic` i `Integration` działają z mocy
+     właściciela serwera, bez sprawdzania węzła. Ochrona: `punisherx.bypass.<typ>` chroni tylko przy jawnym `GRANTED` – jednakowo dla celu online
+     i offline oraz każdego wykonawcy; `UNKNOWN` (offline bez wyszukiwania uprawnień) nie chroni. Ochrona nie daje żadnych uprawnień (U-2).
+     Pominięcie ochrony (`--force`) z osobnym węzłem – w III.5 (O-03).
+  3. Wynik zapisu: `Written`/`AlreadyWritten` → `Committed`; `NotWritten` → `Rejected(STORAGE_UNAVAILABLE)` bez efektów (F-05);
+     `Unknown` → `OperationResult.Unknown`; uzgodnienie = ponowienie tego samego żądania z tym samym `OperationId` (nigdy druga kara, F-06).
+  4. Rozłączenie przy BAN to egzekwowanie stanu, a nie jednorazowy efekt: ponowienie zapisanej operacji rozłącza gracza, jeśli nadal jest połączony
+     i ban obowiązuje tu i teraz. Brak sesji → brak raportu efektu. Błąd efektu → `DISCONNECT=FAILED`, kara zostaje (F-07). KICK (II.4) będzie inny.
+  5. Bramka logowania: aktywny BAN obowiązujący na tym węźle odmawia wejścia z ekranem najdłuższej kary (stała przed czasową); odczyt `Unavailable` →
+     `UnknownStatePolicy` (domyślnie `DENY`, klucz `login.state-unavailable`; `ALLOW` loguje każde wpuszczenie) – F-01.
+  6. Zakres: `ModerationSettings.localServer`; kara z zakresem serwera obowiązuje tylko na węźle o tym id; węzeł bez id egzekwuje tylko kary sieciowe.
+  7. Powód: przycięty, 1–512 znaków, inaczej `INVALID_REQUEST` (`field=reason`). Nakładające się bany są dozwolone (decyzja 12).
+  8. Klucze komunikatów: `punishment.ban.screen.permanent` (`reason`), `punishment.ban.screen.temporary` (`reason`, `expires_at` ISO-8601),
+     `login.state-unavailable`. Formatowanie daty należy do adaptera (język).
+- **Uzasadnienie:** §3.4 strategii (jeden przebieg operacji, brak sukcesu przed zapisem), F-01/F-05/F-06/F-07, decyzje 4, 12, 32; U-2, U-8.
+- **Rozważone alternatywy:** `UNKNOWN` ochrony = ochrona – odrzucone (bez wtyczki uprawnień nie dałoby się zbanować żadnego gracza offline;
+  1.x i tak karało offline); brak ponownego rozłączenia przy ponowieniu – odrzucone (po `Unknown` gracz zostałby na serwerze mimo zapisanego bana);
+  osobne klasy usług per typ – odrzucone (rozproszenie wspólnych kroków autoryzacji i zapisu).
+- **Weryfikacja:** `BanServiceTest` (15: uprawnienia, ochrona, walidacja, błędy bazy, `Unknown` + ponowienie, równoległość, czas, zakres,
+  restart na tym samym magazynie, polityka F-01).
+
+#### SK2-04. Historia kar w porcie trwałości i cache aktywnych kar w core
+
+- **Status:** zatwierdzone przez agenta (delegacja właściciela 2026-12-09). **Data:** 2026-12-12 (II.2b).
+- **Decyzja:**
+  1. Port `PunishmentStore.findHistory(target, PageRequest)` → `HistoryPage(items, hasMore)`: wszystkie kary dokładnie tego celu (każdy typ
+     i zakres, także wygasłe i KICK), od najnowszej (`issued_at DESC, id DESC`). Stronicowanie `offset/limit` (limit 1–500); `hasMore` z jednego
+     wiersza ponad stronę (bez `COUNT`). Indeks celu rozszerzony o `issued_at`. Kontrakt w `PunishmentStoreContract` (fałszywka i SQLite).
+  2. Cache `core/moderation/ActivePunishmentCache` (wewnątrz `PunishmentService`): migawka aktywnych kar per cel. Wypełniają go wyłącznie udany
+     odczyt bazy (`checkLogin`) i potwierdzony zapis (`Written`/`AlreadyWritten`, scalany do migawki albo tworzący migawkę „niepełną”).
+     Odczyt `Unavailable` nigdy nie trafia do cache (§8 zasada 1).
+  3. Spójność (§8 zasady 4–5): odczyt bierze bilet (numer ostatniego zapisu + czas startu); wynik jest odrzucany, gdy po bilecie zapisano karę
+     tego celu, gdy informację o takim zapisie usunięto z cache (eksmisja/`forget` podnosi próg) albo gdy opublikowano nowszy odczyt.
+  4. Wygaśnięcie wyłącznie wg `expiresAt` przy odczycie; brak TTL wpisów; kara stała nie znika z powodu cache. Limit liczby celów (LRU,
+     domyślnie 10 000, `ModerationSettings.cacheCapacity`) – wartość startowa do pomiarów (B-05). `forget` przy końcu sesji (II.2c).
+  5. Logowanie: baza pierwsza (autorytet). Przy `Unavailable`: ban znany z cache odmawia zawsze (także przy `ALLOW`) do swojego `expiresAt`;
+     pełna migawka nie starsza niż `max-state-age` (domyślnie 60 s, limit 10 min, `ModerationSettings.maxStateAge`) = wiarygodny stan → wpuszczenie
+     (`stateKnown=true`); w pozostałych przypadkach polityka F-01.
+  6. `PunisherXCore.cachedState(target)` (bez bazy; `CachedState.Unknown` ≠ brak kary) dla gorących ścieżek i graczy połączonych (F-02, F-04),
+     `forgetCached`, `history`.
+- **Uzasadnienie:** §6 Skok II strategii (baza autorytetem, cache nie jest drugim źródłem prawdy), DECISIONS §3 (F-01, F-02, definicja wiarygodnego
+  stanu, granica 2), stary plan §8 (zasady 1–5, 7), decyzja 10 (jeden identyfikator dla stanu i historii).
+- **Rozważone alternatywy:** Caffeine w core – odłożone (dodatkowa biblioteka do pobrania przez każdą platformę, a potrzebny jest tylko limit LRU
+  i koordynacja wersji, których Caffeine i tak nie daje); samo unieważnianie po zapisie – odrzucone (spóźniony odczyt przywróciłby stary stan,
+  §8 zasada 5); stronicowanie po kluczu (keyset) – odłożone do API historii (III), offset wystarcza dla GUI/komend; odczyt logowania najpierw
+  z cache – odrzucone (cache nie widzi kar z innych węzłów do czasu uzgadniania, II.8/VI.2).
+- **Weryfikacja:** `ActivePunishmentCacheTest` (9), `BanCacheAndHistoryTest` (7), kontrakt historii (+4 na fałszywce i SQLite),
+  `BanRestartTest` (2: restart na pliku SQLite, awaria bazy po restarcie).
+
+#### SK2-05. Paper: bramka logowania, koniec sesji i tymczasowa komenda konsoli BAN
+
+- **Status:** zatwierdzone przez agenta (delegacja właściciela 2026-12-09). **Data:** 2026-12-12 (II.2c).
+- **Decyzja:**
+  1. `PaperLoginGate`: `AsyncPlayerPreLoginEvent` (priorytet LOW, pomija połączenia już odrzucone przez inne wtyczki) czeka blokująco
+     (`awaitBlocking`, 10 s – poniżej limitu klienta) na `PunisherXCore.checkLogin(realm:uuid)`. Odmowa z karą → `KICK_BANNED`, bez kary
+     (stan nieznany) → `KICK_OTHER`. Przekroczenie czasu lub wyjątek (np. core zatrzymany) = stan nieznany → ta sama polityka F-01
+     (`ModerationSettings.unknownStatePolicy`), z którą core traktuje niedostępną bazę; adapter nie ma własnej reguły.
+  2. `PlayerQuitEvent` → `forgetCached` (cache służy połączonym graczom, SK2-04). Rozłączenie po BAN korzysta z istniejącego portu
+     `PaperEffects.disconnect` (scheduler encji, Folia).
+  3. Tymczasowa komenda `/pxnext ban <cel> <czas|perm> <powód…>` i `/pxnext history <cel> [strona]` (Brigadier `BasicCommand` przez
+     `LifecycleEvents.COMMANDS`, dostępne od 1.20.6), wyłącznie z konsoli (aktor `Actor.Console`, bez mapowania uprawnień). Cel przez
+     `TargetResolver` core; nick offline nigdy nie jest wybierany automatycznie – komenda wypisuje kandydatów `realm:uuid`. Czas jawny
+     (`DurationText` albo `perm`). Wynik jako zwykłe linie tekstu (katalog komunikatów – Skok IV). Komendę usuwa Skok III.
+  4. `TargetResolver` składa adapter (nie `PunisherXCore.start`): do czasu wspólnych komend (III) jedynym użytkownikiem jest ta komenda;
+     przeniesienie do core rozstrzygnie II.3.
+  5. `next_smoke.py` wykonuje BAN i historię przez konsolę na prawdziwym Paper i wymaga `BAN recorded` oraz `page 1: 1 entries`.
+- **Alternatywy odrzucone:** odmowa w `PlayerLoginEvent` (wątek główny – zapytanie do bazy blokowałoby serwer); adapterowy fallback
+  „przepuść przy przekroczeniu czasu” (łamie F-01 DENY); komenda w `plugin.yml` (nieobsługiwana dla `paper-plugin.yml`).
+
 ## 9. Historia zmian
 
 | Data | Zmiana |
@@ -951,3 +1084,8 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 | 2026-12-12 | I.5: SK1-14 (adapter trwałości przez SyntaxDB, moduł `punisherx-storage`). |
 | 2026-12-12 | I.6: SK1-15 (usługa `PunisherXCore`, moduł `punisherx-paper-next`, loader bibliotek w Javie). |
 | 2026-12-12 | I.7: SK1-16 (job `next-smoke`, CI dla gałęzi rework). |
+| 2026-12-12 | II.1a: SK2-01 (model tożsamości, autorytetu i rozpoznawania celu w core). |
+| 2026-12-12 | II.1b: SK2-02 (trwałe wiązanie tożsamości, rejestr nicków w SyntaxDB, start tożsamości w Paper). |
+| 2026-12-12 | II.2a: SK2-03 (usługa kar w core, przekrój BAN: decyzja, zapis, efekt, bramka logowania). |
+| 2026-12-12 | II.2b: SK2-04 (historia kar w porcie trwałości, cache aktywnych kar w core). |
+| 2026-12-12 | II.2c: SK2-05 (bramka logowania Paper, koniec sesji, tymczasowa komenda konsoli BAN, smoke BAN). |

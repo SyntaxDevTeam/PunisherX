@@ -21,10 +21,11 @@ import java.util.concurrent.ConcurrentHashMap
  * Player sessions of this server, from join to quit. A rejoin is a new session (port contract). The registry is
  * filled by the join and quit events and read from any thread.
  *
- * The realm of a player is decided here, not in core: online-mode servers give [Realm.ONLINE], offline-mode servers
- * a separate realm, so name-derived UUIDs are never merged with Mojang accounts. Identity rules are finished in II.1.
+ * Every player belongs to [realm], the realm of the identity domain resolved by core at start-up
+ * ([pl.syntaxdevteam.punisherx.core.identity.IdentityStartup]), so name-derived UUIDs are never merged with Mojang
+ * accounts (TZ-02).
  */
-class PaperSessions(private val server: Server, private val clock: Clock) : PlayerSessions, Listener {
+class PaperSessions(private val server: Server, private val clock: Clock, private val realm: Realm) : PlayerSessions, Listener {
 
     private val byBukkitId = ConcurrentHashMap<UUID, PlayerSession>()
 
@@ -33,7 +34,7 @@ class PaperSessions(private val server: Server, private val clock: Clock) : Play
         val player = event.player
         val session = PlayerSession(
             id = SessionId.random(),
-            player = PlayerId.of(realm(), player.uniqueId),
+            player = PlayerId.of(realm, player.uniqueId),
             name = player.name,
             address = player.address?.address?.let(IpAddress::of),
             server = null,
@@ -61,10 +62,4 @@ class PaperSessions(private val server: Server, private val clock: Clock) : Play
         byBukkitId.values.filter { it.name.equals(name, ignoreCase = true) }
 
     override fun all(): List<PlayerSession> = byBukkitId.values.toList()
-
-    private fun realm(): Realm = if (server.onlineMode) Realm.ONLINE else OFFLINE
-
-    private companion object {
-        val OFFLINE: Realm = Realm.of("offline")
-    }
 }
