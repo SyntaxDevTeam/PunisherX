@@ -924,6 +924,21 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 - **Weryfikacja:** test `PunisherXCoreTest` (fake porty), `PluginPackagingTest`; ręczny start/stop na Paper 1.21.1 + Java 21
   (log: „core started” → „core stopped”, exit 0). Automatyczny smoke w CI – I.7.
 
+#### SK1-16. CI dla gałęzi rework i smoke test szkieletu Paper
+
+- **Status:** zatwierdzone przez agenta (delegacja właściciela 2026-12-09). **Data:** 2026-12-12 (I.7).
+- **Decyzja:** (1) job `verify` (`buildAll` + testy `tools/ci`) już obejmuje nowe moduły na każdej gałęzi, w tym `rework/**`
+  i `agent/**`; bez zmian. (2) Nowy job `next-smoke` w `buildexplorer.yml` (Java 21, matryca Paper `1.20.6` = minimum z
+  `api-version` i `1.21.1` = referencja) uruchamia `tools/ci/next_smoke.py`: pobiera Paper (ten sam mechanizm co `smoke.py`),
+  startuje z jarem `PunisherX-Next-Paper-*`, czeka na „PunisherX core started”, wysyła `stop`, wymaga exit 0, komunikatu
+  „core stopped” i braku wzorców błędów ładowania klas (wspólne `runtime_faults`). (3) `next-smoke` niczego nie publikuje i
+  nie jest zależnością `publish`; warunek pomijający `rework/**` i `agent/**` w `publish` pozostaje bez zmian.
+  (4) Stary `smoke.py`/`products.json` (1.x) nie są rozszerzane o szkielet – zostaną zastąpione przy przełączeniu produktu (VII.5).
+- **Uzasadnienie:** §6 Skok I (CI buduje i testuje istniejące moduły, bez publikacji niekompletnego produktu); osobny, prosty
+  smoke jest tańszy niż wciąganie szkieletu w sondę 1.x.
+- **Rozważone alternatywy:** dopisanie `paper-next` do `products.json` – odrzucone (sonda 1.x, kanały snapshot/publikacja).
+- **Weryfikacja:** `test_next_smoke.py` (werdykt), lokalnie Paper 1.20.6 build 151 i 1.21.1 build 133 – OK.
+
 ## 9. Historia zmian
 
 | Data | Zmiana |
@@ -935,3 +950,4 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 | 2026-12-12 | I.4: SK1-13 (automat kontroli granic modułów wspólnych). |
 | 2026-12-12 | I.5: SK1-14 (adapter trwałości przez SyntaxDB, moduł `punisherx-storage`). |
 | 2026-12-12 | I.6: SK1-15 (usługa `PunisherXCore`, moduł `punisherx-paper-next`, loader bibliotek w Javie). |
+| 2026-12-12 | I.7: SK1-16 (job `next-smoke`, CI dla gałęzi rework). |
