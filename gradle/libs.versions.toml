@@ -55,6 +55,7 @@ folia-run = "26.2"
 [libraries]
 kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }
 paper-modern-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-modern-api" }

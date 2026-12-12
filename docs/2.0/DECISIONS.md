@@ -19,7 +19,7 @@ Data zatwierdzenia: 2026-12-10, o ile przy decyzji nie podano innej.
   `Y-xx` — IP, retencja, prywatność, zaufanie; `R-xx` — rozbieżności wobec
   [`../PUNISHERX-2.0-ARCHITECTURE-PL.md`](../PUNISHERX-2.0-ARCHITECTURE-PL.md); `1`…`63` — decyzje
   z inwentaryzacji P0 (numeracja z dokumentów źródłowych, §6); `B-xx` — decyzje ze stanu bazowego (§6.2);
-  `O-xx` — sprawy przekazane do etapów (§7).
+  `O-xx` — sprawy przekazane do etapów (§7); `SK1-xx`, `SK2-xx`, … — decyzje podjęte w skokach realizacji I, II, … (§8).
 - **Zmiana decyzji.** Właściciel może zmienić każdą decyzję komentarzem w PR. Zmiana zatwierdzona później
   (przez właściciela lub przez agenta w kolejnym etapie) dostaje **nowy wpis** z polem „Zastępuje”.
   Stary wpis zostaje i dostaje status „zastąpiona przez …”. Wpisów nie usuwa się.
@@ -513,8 +513,8 @@ w kolumnie „Uwagi”. Status każdej pozycji: zatwierdzone przez agenta (deleg
 | 38 | tożsamość | Migracja kont jako operacja core dla wszystkich platform z pełnym zakresem danych. | FEATURE-CATALOG §37 | II.1, III.6 | — |
 | 39 | Jail | Core: kara i zegar; `punisherx-bukkit`: lokalny stan świata w trwałym magazynie; decyzja przed efektem; jedno więzienie na serwer. | FEATURE-CATALOG §37 | IV.2 | R-13. |
 | 40 | parzystość | Żadna edycja nie jest wzorcem; zachowanie wybierane per różnica. | PAPER-SPIGOT-DIFF §7 | II–IV | — |
-| 41 | komunikaty | Model komunikatu i port w common; raportowanie błędów: log zawsze, telemetria opcjonalnie. | PAPER-SPIGOT-DIFF §7 | I.2, I.3, IV.7 | O-04. |
-| 42 | Folia | Wyłącznie przez port synchronizacji; usunięcie `FoliaRunnable`. | PAPER-SPIGOT-DIFF §7 | I.3, IV.8 | — |
+| 41 | komunikaty | Model komunikatu i port w common; raportowanie błędów: log zawsze, telemetria opcjonalnie. | PAPER-SPIGOT-DIFF §7 | I.2, I.3, IV.7 | O-04. Doprecyzowane: SK1-10 (port w core). |
+| 42 | Folia | Wyłącznie przez port synchronizacji; usunięcie `FoliaRunnable`. | PAPER-SPIGOT-DIFF §7 | I.3, IV.8 | Doprecyzowane: SK1-10 („dla lokalizacji” w bukkit). |
 | 43 | możliwości | Katalog możliwości platformy zamiast flag wersji. | PAPER-SPIGOT-DIFF §7 | I.2 | P-03, P-05, S-04. |
 | 44 | dane lokalne | Lokalizacje jako klucz świata + nazwa; migracja czyta oba warianty. | PAPER-SPIGOT-DIFF §7 | IV.2, VII.1 | — |
 | 45 | parzystość | Kontrakty testów dla każdej platformy. | PAPER-SPIGOT-DIFF §7 | I–IV | — |
@@ -557,7 +557,7 @@ w tym dokumencie.
 | ID | Sprawa | Kierunek z rejestru | Etap |
 |---|---|---|---|
 | O-01 | Storage jako moduł `punisherx-storage` czy pakiet | §3.1 strategii przewiduje moduł; rozstrzygnięcie przy pierwszym adapterze. | I.5 |
-| O-02 | Język modułu API (Kotlin/Java) i zależność od biblioteki standardowej Kotlin | API wygodne z Javy, bez konstrukcji tylko dla Kotlina w sygnaturach; jedna tożsamość klas (P-07). | I.1, III.6 |
+| O-02 | Język modułu API (Kotlin/Java) i zależność od biblioteki standardowej Kotlin | API wygodne z Javy, bez konstrukcji tylko dla Kotlina w sygnaturach; jedna tożsamość klas (P-07). | I.1, III.6 — **rozstrzygnięte: SK1-02** |
 | O-03 | Ostateczna składnia komend, nazwy nowych uprawnień i flag | R-06, R-07, R-16, decyzje 1–6. | III.5 |
 | O-04 | Adventure platform dla Spigota czy własny most | Decyzja 41: port komunikatów niezależnie od wyboru. | IV.7 |
 | O-05 | Mechanizm uwierzytelnienia węzłów i kanał żądań do właściciela zakresu | S-03, Y-08. | VI.1 |
@@ -566,8 +566,388 @@ w tym dokumencie.
 | O-08 | Forma narzędzia migracji (komenda w pluginie, osobny program, oba) | S-06, decyzje 59–63. | VII.1 |
 | O-09 | Zakres notatek i zgłoszeń (sieć/serwer) | Decyzja 18. | III.4 |
 
-## 8. Historia zmian
+## 8. Decyzje skoków realizacji
+
+Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwierdzone przez agenta
+(delegacja właściciela 2026-12-09), data przy każdej decyzji.
+
+### 8.1. Skok I — szkielet i kontrakty
+
+#### SK1-01. Wspólne reguły budowania w `buildSrc`
+
+- **Data:** 2026-12-10 (I.1).
+- **Decyzja:** moduły niezależne od platformy (`punisherx-api`, `punisherx-common`, `punisherx-core`, później
+  `punisherx-storage`) stosują jedną wtyczkę konwencji `punisherx.kotlin-module` z `buildSrc`. Wtyczka ustawia
+  `jvmToolchain(21)` (P-02), ostrzeżenia kompilatora jako błędy, JUnit Platform z `kotlin-test` i zadanie
+  `verifyBytecodeLevel` podpięte pod `check`. Zadanie odrzuca klasy z bajtkodem nowszym niż Java 21, także gdy
+  moduł później nadpisze toolchain. Wtyczka Kotlin Gradle ma jedną wersję w całym buildzie: `buildSrc` zależy
+  od `libs.kotlin.gradle.plugin`, a root nie deklaruje już `kotlin.jvm` w `plugins {}`. Moduły 1.x
+  (`kotlin("jvm")` bez wersji) korzystają z tej samej wtyczki. Grupa i wersja wszystkich modułów pochodzą
+  z roota (jedna wersja produktu).
+- **Uzasadnienie:** §6 Skok I („wspólne reguły budowania, jedna wersja produktu”). `buildSrc` trafia na
+  classpath wszystkich skryptów, więc moduły 1.x i 2.0 dostają tę samą klasę wtyczki Kotlin. Kontrola bajtkodu
+  sprawdzona negatywnie: moduł z `jvmToolchain(25)` kończy `check` błędem.
+- **Rozważone alternatywy:** osobny build `build-logic` (`includeBuild`) — odrzucony na teraz: wymaga drugiej
+  deklaracji wtyczki Kotlin dla modułów 1.x albo ryzykuje dwie kopie wtyczki w różnych classloaderach; zaleta
+  (mniejsze unieważnianie konfiguracji) jest mała przy rzadko zmienianych regułach. Do ponownej oceny po
+  usunięciu modułów 1.x (IV.9). Blok `subprojects {}` w roocie — odrzucony: niejawna konfiguracja, która
+  objęłaby też moduły platform o innym celu Java (Velocity, P-02).
+- **Realizacja:** I.1.
+
+#### SK1-02. Język i reguły modułu API (rozstrzyga O-02)
+
+- **Data:** 2026-12-10 (I.1).
+- **Decyzja:** `punisherx-api` jest pisany w Kotlinie w trybie `explicitApi()` (każda publiczna deklaracja ma
+  jawną widoczność i typ). Biblioteka standardowa Kotlin jest zależnością API. Na serwerze dostarcza ją
+  PunisherX, z jedną tożsamością klas (P-07). Publiczne sygnatury API nie zawierają konstrukcji
+  niewygodnych lub niedostępnych z Javy:
+  - funkcji `suspend` ani typów `kotlinx.coroutines`;
+  - klas `value`/`inline` (nazwy metod z sufiksem) ani `kotlin.Result`;
+  - `kotlin.time.Duration` i `kotlin.time.Instant` — używamy `java.time.Duration` i `java.time.Instant`;
+  - typów funkcyjnych Kotlin w miejscach wywołań zwrotnych — używamy `fun interface`;
+  - argumentów domyślnych bez `@JvmOverloads` lub budowniczego;
+  - członków `object`/`companion` bez `@JvmStatic` (lub `@JvmField` dla stałych niebędących `const`);
+  - publicznych `const val` dla wartości zmiennych między wydaniami, bo kompilator wkleja je do kodu integratora.
+
+  Zgodność z Javą potwierdzają testy pisane w Javie w module API (od I.2) i integracja testowa w III.6.
+- **Uzasadnienie:** cały kod PunisherX i SyntaxDevTeam jest w Kotlinie. Drugi język w rdzeniu projektu podnosi
+  koszt utrzymania. Kotlin sam generuje adnotacje `@NotNull`/`@Nullable`, które widzi Java. Powyższe reguły
+  usuwają konstrukcje, które utrudniają użycie API z Javy.
+- **Rozważone alternatywy:** API w Javie (rekordy, klasy zapieczętowane, adnotacje JSpecify) — brak zależności
+  od biblioteki Kotlin dla integratorów, ale drugi język w projekcie, ręczne adnotacje nullowości i inny styl
+  niż reszta kodu; odrzucone. Kotlin bez reguł — odrzucone (§10 strategii: API wygodne z Javy).
+- **Realizacja:** I.1 (tryb `explicitApi`), I.2 (pierwsze typy z testami w Javie), III.6 (integracja Kotlin
+  i Java, ewentualna walidacja ABI).
+
+#### SK1-03. Pakiet główny modułów 2.0
+
+- **Data:** 2026-12-10 (I.1).
+- **Decyzja:** moduły 2.0 używają pakietu `pl.syntaxdevteam.punisherx` (`…punisherx.api`, `…punisherx.common`,
+  `…punisherx.core`; kolejne warstwy analogicznie). Kod 1.x zostaje w `pl.syntaxdevteam.punisher`. Grupa
+  Maven pozostaje `pl.syntaxdevteam.punisher`, a nazwy artefaktów to nazwy modułów (`punisherx-api` itd.).
+- **Uzasadnienie:** do IV.9 moduły 1.x i 2.0 współistnieją, a moduł Paper 1.x ma własne
+  `pl.syntaxdevteam.punisher.api.PunisherXApi`. Osobny pakiet wyklucza kolizje nazw klas na jednym
+  classpath i zostawia stare nazwy dla ewentualnej fasady starego API (O-07, III.7).
+- **Rozważone alternatywy:** ponowne użycie `pl.syntaxdevteam.punisher.api` — odrzucone (kolizja z 1.x, myląca
+  „zgodność” nazw przy niezgodnym API, S-05); zmiana grupy Maven — odrzucona (bez korzyści, rozbija
+  dotychczasowe współrzędne).
+- **Realizacja:** I.1.
+
+#### SK1-04. Moduły wspólne w buildzie i wersja produktu
+
+- **Data:** 2026-12-10 (I.1).
+- **Decyzja:** `punisherx-api`, `punisherx-common` i `punisherx-core` są zawsze dołączane w
+  `settings.gradle.kts`. Właściwość `punisherx.build.modules` wybiera tylko moduły platform. `buildAll` buduje
+  najpierw moduły wspólne, potem włączone platformy. Wersja produktu jest wkompilowana w API
+  (`PunisherXVersion.current`, generowana z wersji roota). Nie jest odczytywana z zasobu ani publikowana
+  jako `const`.
+- **Uzasadnienie:** każda platforma 2.0 zależy od modułów wspólnych, więc nie ma sensu ich wyłączać. Testy
+  modułów wspólnych biegną w każdym buildzie CI. Wartość wkompilowana nie zależy od zasobów, które mogą
+  zgubić się przy pakowaniu.
+- **Rozważone alternatywy:** aliasy `api`/`common`/`core` w `punisherx.build.modules` — odrzucone (możliwość
+  zbudowania platformy bez jej zależności); wersja z zasobu `properties` — odrzucona (ścieżka błędu
+  w czasie działania).
+- **Realizacja:** I.1.
+
+#### SK1-05. Podstawowe pojęcia: właściciel i postać modeli
+
+- **Data:** 2026-12-10 (I.2).
+- **Decyzja:** publiczne pojęcia mają jednego właściciela — `punisherx-api`: tożsamość (`Realm`, `PlayerId`
+  = realm + UUID, `IpAddress`, `Actor`), kara (`PunishmentType`, `PunishmentTarget`, `PunishmentScope`,
+  `ServerId`, `PunishmentDuration`, `PunishmentId`, `Punishment`), wynik operacji i katalog możliwości.
+  `punisherx-common` dodaje tylko to, czego API nie publikuje: klucze komunikatów i odczyt czasu z tekstu.
+  Postać modeli:
+  - zwykłe klasy z ręcznym `equals`/`hashCode`/`toString`, bez `data class` (generowane `copy` ma argumenty
+    domyślne, a `componentN` wiąże kolejność pól z ABI — SK1-02);
+  - warianty jako klasy zapieczętowane (`PunishmentTarget`, `PunishmentScope`, `Actor`, `OperationResult`).
+    Test w Javie potwierdza wyczerpujący `switch` bez gałęzi `default` (Java 21 widzi je jako `sealed`);
+  - fabryki `of(...)` z `@JvmStatic` walidują dane. Niepoprawne dane od programisty kończą się
+    `IllegalArgumentException`; dane wpisane przez użytkownika czyta common z wynikiem bez wyjątków
+    (`DurationText`);
+  - `Realm` i `ServerId` mają format `identity.realm` z 1.x (`[a-z0-9][a-z0-9_.-]{0,63}`); `network` jest
+    zastrzeżone dla zakresu sieciowego. Zakres serwera obejmuje własny serwer, sieciowy — każdy (TZ-06);
+  - `PunishmentTarget` rozdziela konto i adres (decyzja 56); tylko `BAN_IP` celuje w adres;
+  - `IpAddress` ma jedną postać kanoniczną: adres IPv4 zapisany jako IPv6 (`::ffff:a.b.c.d`) to adres IPv4,
+    strefa IPv6 jest pomijana, tekst IPv6 wg RFC 5952. Powstaje z bajtów lub `InetAddress` bez rozwiązywania
+    nazw. Odczyt adresu wpisanego przez użytkownika należy do II.1 (decyzja 34);
+  - `toString()` kary i celu nie zawiera powodu ani pełnego adresu IP (Y-03). Zawiera identyfikatory i UUID.
+- **Uzasadnienie:** §3.1–§3.2 strategii (API właścicielem modeli publicznych, common ich nie powiela),
+  SK1-02 (wygoda z Javy). Klasy zapieczętowane dają kompilatorowi kontrolę kompletności obsługi
+  w Kotlinie i w Javie.
+- **Rozważone alternatywy:** modele w common z osobnymi kopiami w API — odrzucone (dwie kopie, §3.2);
+  `data class` — odrzucone (powyżej); klasy `value` dla identyfikatorów — odrzucone (SK1-02, nazwy metod
+  z sufiksem w Javie); `String` zamiast `Realm`/`ServerId` — odrzucone (brak walidacji literówek, TZ-06).
+- **Realizacja:** I.2. Rozpoznawanie celu, autorytet tożsamości i odczyt IP z tekstu — II.1; MR-07 (wartości
+  `server` z 1.x spoza formatu) — VII.1.
+
+#### SK1-06. Czas kary
+
+- **Data:** 2026-12-10 (I.2).
+- **Decyzja:**
+  1. `Punishment.expiresAt: Instant?` — `null` oznacza brak wygaśnięcia (bez `-1`). Czas jako `java.time`
+     (decyzja 62, SK1-02).
+  2. KICK jest jedynym typem związanym z sesją (`isSessionBound`). Nie przyjmuje czasu, nie ma `expiresAt`
+     i nigdy nie ogranicza przyszłych połączeń (R-08, decyzja 16).
+  3. `PunishmentDuration` to `Permanent` albo `Temporary` o długości dodatniej i nie większej niż
+     `MAX_LENGTH` = 365 000 dni (ok. 1000 lat).
+  4. `Punishment.isInEffectAt(now)` liczy obowiązywanie tylko z czasu (decyzja 12): od `issuedAt` do `expiresAt`
+     wyłącznie. Cofnięcie dołącza II.7.
+  5. `DurationText` czyta format 1.x (`<liczba><s|m|h|d>`, bez rozróżniania wielkości liter). Tekst w kształcie
+     czasu z wartością niedozwoloną (zero, liczba ujemna, przepełnienie, ponad `MAX_LENGTH`) jest błędem
+     `duration.out-of-range`. Tekst innego kształtu to „nie czas” — komenda traktuje go jako początek powodu.
+- **Uzasadnienie:** R-07 i U-59 (zero, wartości ujemne i przepełnienie są błędem). Górna granica zastępuje
+  przepełnienie jawną odmową i utrzymuje `expiresAt` w zakresie milisekund epoki i typów dat SQL
+  (do roku 9999) dla każdej realnej daty nałożenia. Kara dłuższa niż 1000 lat jest w praktyce bezterminowa.
+- **Zmiana zachowania 1.x (do wpisu migracyjnego w `COMMANDS.md`, III.5):** w 1.x
+  (`PunishmentCommandUtils.parseTimeAndReason`) `0s` dawało karę wygasłą od razu. Każdy argument, którego
+  `TimeHandler.parseTime` nie przyjął, trafiał do powodu, więc powstawała kara **bezterminowa**. Dotyczyło to
+  `-5m` (spoza wzorca) i w Paper liczby powodującej przepełnienie (`NumberFormatException`). W Spigocie
+  przepełnienie dawało błędny czas (U-59). W 2.0 wszystkie te przypadki to błąd. Czasy powyżej 365 000 dni
+  są odrzucane.
+- **Rozważone alternatywy:** brak górnej granicy z kontrolą przepełnienia przy dodawaniu do `issuedAt` —
+  odrzucone (błąd zależny od daty nałożenia i limity typów dat SQL); niższa granica (np. 100 lat) —
+  odrzucone (bez uzasadnienia biznesowego, odrzuca wartości używane w 1.x); `-5m` jako „nie czas” zgodnie
+  z 1.x — odrzucone (literówka tworzy po cichu karę bezterminową).
+- **Realizacja:** I.2; składnia komend i ewentualne nowe jednostki — III.5 (R-07).
+
+#### SK1-07. Wynik operacji i katalog błędów
+
+- **Data:** 2026-12-10 (I.2).
+- **Decyzja:** `OperationResult<T>` ma trzy warianty: `Committed` (decyzja trwale zapisana, z listą
+  `EffectReport` — rodzaj efektu i stan `APPLIED`/`PENDING`/`SKIPPED_SESSION_ENDED`/`FAILED`), `Rejected`
+  (nic nie zapisano, `OperationError` z `ErrorCode`) i `Unknown` (wynik zapisu nieznany, sprawdzenie po
+  `OperationId`, F-06). Nieudany efekt nie zmienia `Committed` w porażkę (F-07). `ErrorCode` to wspólny katalog
+  błędów wszystkich wejść; ponawialne są tylko `NOT_READY` i `STORAGE_UNAVAILABLE`. Szczegóły błędu
+  (`details`) nie zawierają danych z Y-03.
+- **Uzasadnienie:** §3.4 strategii („nie wolno potwierdzić zapisania kary, zanim zapis się powiedzie”, „nie
+  zgłaszać pełnego sukcesu efektu, jeśli zapisano tylko decyzję”), decyzje 9 i 30 („brak” ≠ „błąd”).
+- **Rozważone alternatywy:** jeden enum stanów ze starego planu §11.1 (`ACCEPTED`, `APPLYING`, …) — odrzucone
+  jako typ wyniku: stany pośrednie opisują śledzenie operacji, które dołączy magazyn operacji (II.8);
+  wyjątki zamiast `Rejected` — odrzucone (odmowa jest zwykłym wynikiem, obsługa z Javy). Wariant „czeka na
+  potwierdzenie” (R-10) dochodzi razem z pierwszą operacją, która go wymaga (II.6/III), żeby nie projektować
+  tokenu bez przypadku użycia.
+- **Realizacja:** I.2; śledzenie operacji i idempotencja — II.8.
+
+#### SK1-08. Katalog możliwości platformy
+
+- **Data:** 2026-12-10 (I.2).
+- **Decyzja:** `PlatformCapability` (enum) z trzema poziomami `CapabilitySupport`: `SUPPORTED`, `LIMITED`,
+  `UNSUPPORTED`. Adapter deklaruje każdą możliwość najwyżej raz przy starcie (`CapabilityCatalog.builder()`).
+  Możliwość niezadeklarowana to `UNSUPPORTED`. Pierwszy zestaw: `NATIVE_BRIGADIER`, `DIALOGS`,
+  `INVENTORY_GUI`, `WORLD_EFFECTS`, `REGION_THREADING`, `ASYNC_LOGIN_CHECK` (decyzje 20, 42, 43, P-05)
+  oraz ścieżki MUTE osobno: `MUTE_CHAT`, `MUTE_COMMANDS`, `MUTE_PRIVATE_MESSAGES` (S-04). Nowe pozycje
+  dochodzą razem z funkcją, która ich potrzebuje.
+- **Uzasadnienie:** decyzja 43 (katalog zamiast flag wersji), S-04 (stan per ścieżka, domyślnie
+  „nieobsługiwane”, dopóki test nie wykaże inaczej). Enum daje jedną udokumentowaną listę i kontrolę
+  kompilatora. Pojedyncza deklaracja wykrywa błąd adaptera, zamiast po cichu nadpisywać wartość.
+- **Rozważone alternatywy:** klucze tekstowe — odrzucone (literówki, brak dokumentacji w jednym miejscu);
+  same wartości logiczne — odrzucone (S-04 wymaga stanu „ograniczone”); flagi wersji platformy — odrzucone
+  (decyzja 43).
+- **Realizacja:** I.2; wypełnienie przez adaptery — I.6 (Paper), IV.7 (Spigot), V.2/V.4 (proxy).
+
+#### SK1-09. Klucze komunikatów
+
+- **Data:** 2026-12-10 (I.2).
+- **Decyzja:** `MessageKey` (ścieżka z kropkami, małe litery, cyfry, `_`, `-`) i `Message` (klucz + nazwane
+  argumenty) w `punisherx-common` (decyzja 41). Kod używa kluczy wyłącznie przez stałe katalogu
+  `MessageKeys`. Stałe rejestrują się same przy deklaracji, a powtórzona ścieżka przerywa inicjalizację.
+  `MessageKeys.all` to lista dla kontroli w buildzie. Test sprawdza, że każda stała jest na liście i że każdy
+  `ErrorCode` ma własny klucz (`MessageKeys.forError`, wyczerpujący `when`). Porównanie z plikiem EN
+  (brakujące i nieużywane klucze, decyzja 47) dochodzi z plikami języków 2.0 (IV.5). Klucze 2.0 mają własną
+  przestrzeń nazw (`error.*`, `duration.*`). Przeniesienie tekstów z kluczy 1.x rozstrzyga IV.5.
+- **Uzasadnienie:** decyzje 41 i 47; PAPER-SPIGOT-DIFF U-65/U-66 (klucze używane w kodzie, których brakuje
+  nawet w EN). Błąd API nie niesie klucza komunikatu (API nie zależy od common), więc tłumaczenie błędów
+  ma jedno miejsce.
+- **Rozważone alternatywy:** enum kluczy — odrzucony (setki pozycji w jednym typie bez grupowania; katalog
+  w obiekcie pozwala dzielić stałe na sekcje przy jednej liście `all`); klucze jako literały w kodzie z testem
+  skanującym źródła — odrzucone (kruche, nie wykrywa kluczy budowanych dynamicznie); klucz komunikatu
+  w `OperationError` w API — odrzucone (API nie zna plików języków).
+- **Realizacja:** I.2; test zgodności z EN i plikami języków — IV.5.
+
+#### SK1-10. Porty platformowe w core
+
+- **Data:** 2026-12-10 (I.3).
+- **Decyzja:** porty są małymi interfejsami w `punisherx-core`, pakiet `pl.syntaxdevteam.punisherx.core.port`.
+  Adapter platformy przekazuje je razem w jednym obiekcie `PlatformPorts`. Storage (`PunishmentStore`) nie
+  należy do portów platformy, bo składa go produkt obok nich (§3.2: core nie zna implementacji storage).
+
+  | Port | Obszar z §3.3 | Zakres |
+  |---|---|---|
+  | `PlayerSessions` (+ `SessionId`, `PlayerSession`) | tożsamość i sesja | Migawka graczy połączonych z węzłem: po `PlayerId`, `SessionId`, nicku (wiele wyników z różnych realm, decyzja 32), wszyscy. Odczyt bez blokowania. |
+  | `PermissionChecker` (+ `PermissionNode`, `PermissionState`) | uprawnienia | Odpowiedź platformy `GRANTED`/`DENIED`/`UNKNOWN` dla gracza i konkretnego węzła. Bez własnych wieloznaczników, map starych węzłów i przepustek (decyzja 4, U-9). Reguły (konsola, `bypass`, limity) rozstrzyga core. |
+  | `java.time.Clock` | czas | Jedyne źródło czasu core (decyzja 62). Bez własnego interfejsu. |
+  | `PunishmentStore` (+ `ReadResult`, `WriteResult`) | trwałość, odczyt stanu kar | SK1-12. |
+  | `PlayerEffects` (+ `EffectOutcome`) | efekty na graczach | Na razie tylko `disconnect(sesja, powód)`. Efekty świata (teleport Jail) należą do `punisherx-bukkit`. |
+  | `MessageDelivery` (+ `MessageRecipient`) | komunikaty | Wysłanie `Message` do sesji albo konsoli. Odbiorców wg uprawnień (ogłoszenia dla personelu) wybiera core przez `PermissionChecker`. |
+  | `TaskScheduler` (+ `ScheduledTask`) | synchronizacja wątków | `runAsync`, `runGlobal`, `runForSession` (z gałęzią „sesja zakończona”), `scheduleRepeating`. Po wyłączeniu pluginu wyjątek `RejectedExecutionException`, nie ciche porzucenie zadania. |
+  | `CoreLogger` | raportowanie błędów | Log lokalny zawsze ze śladem stosu, telemetria opcjonalnie w adapterze (decyzja 41, Y-07). |
+  | `PlatformEnvironment` | cykl życia | Nazwa i wersja platformy (tylko diagnostyka), katalog danych, `CapabilityCatalog`. Adapter tworzy porty przy włączeniu pluginu, uruchamia core i zatrzymuje go przy wyłączeniu, zanim porty przestaną działać. |
+
+  Doprecyzowania wcześniejszych decyzji:
+  1. **Decyzja 41:** model komunikatu jest w common (SK1-09), a port w core. Port wywołuje wyłącznie core,
+     a adaptery i tak zależą od core. Adventure nie wchodzi do modułów wspólnych. Komponenty buduje adapter
+     (Paper/Velocity natywnie, Spigot/BungeeCord przez most, O-04).
+  2. **Decyzja 42:** port synchronizacji w core ma operacje „asynchronicznie”, „globalnie” i „dla gracza”
+     (po `SessionId`). Operacja „dla lokalizacji” dotyczy świata gry, więc trafia do warstwy
+     `punisherx-bukkit` (IV.2/IV.8), a nie do core, które nie zna świata (§3.1).
+  3. **„Synchronizacja” z §3.3 w znaczeniu sieciowym** (powiadomienia między węzłami) nie ma jeszcze portu.
+     Kontrakt powstaje w VI.1/VI.2 razem z pierwszym nadawcą i odbiorcą, bo powiadomienia tylko
+     przyspieszają uzgadnianie z bazy (F-08, decyzja 57), a projekt transportu bez przypadku użycia byłby
+     „na zapas” (§3.1).
+  4. Każdy efekt jest adresowany do `SessionId`, nowego przy każdym połączeniu. Efekt dla zakończonej sesji
+     daje `SESSION_ENDED` i nie dotyka następnego połączenia tego samego gracza (F-07, R-08).
+- **Uzasadnienie:** §3.3 strategii (małe kontrakty w naturalnych punktach wymiany platformy), test zdrowej
+  abstrakcji: nowa platforma dostarcza `PlatformPorts`, reguły moderacji się nie zmieniają. Odpowiedzi
+  „nieznane” (`PermissionState.UNKNOWN`, `ReadResult.Unavailable`) nie mogą być pomylone z „brak” (U-14).
+- **Rozważone alternatywy:** jeden szeroki interfejs `Platform` — odrzucony (każdy test i adapter zależy od
+  wszystkiego). Porty w common — odrzucone, bo common nie zawiera decyzji, a porty istnieją tylko dla core.
+  Własny interfejs zegara — odrzucony, bo `java.time.Clock` wystarcza i ma gotowe implementacje testowe.
+  Port uprawnień z regułami węzłów zbiorczych w adapterze — odrzucony (rozbieżności Paper/Spigot, U-9).
+  Odbiorca „wszyscy z uprawnieniem” w porcie komunikatów — odrzucony, bo reguła widoczności (Y-05, decyzja 24)
+  należy do core.
+- **Realizacja:** I.3; implementacja Paper — I.6, Spigot — IV.7, proxy — V.2/V.4, Folia — IV.8. Odczyt kont
+  offline i autorytet tożsamości — II.1.
+
+#### SK1-11. Model wykonania portów
+
+- **Data:** 2026-12-10 (I.3).
+- **Decyzja:**
+  1. Porty z możliwym I/O lub zmianą wątku (`PunishmentStore`, `PermissionChecker`, `PlayerEffects`,
+     `MessageDelivery`) mają funkcje `suspend` (R-20). Adapter wraca z funkcji po zakończeniu próby.
+     Przełączenie na wątek platformy (region gracza na Folii) jest sprawą adaptera.
+  2. Porty odczytu z pamięci (`PlayerSessions`, `Clock`) i `CoreLogger` są zwykłymi funkcjami i nie blokują,
+     bo działają w obsłudze czatu i logowania (F-04).
+  3. `TaskScheduler` przyjmuje `Runnable` (semantyka `Executor`). Core zbuduje na nim własny dyspozytor,
+     więc kontrakt nie wiąże adapterów z biblioteką korutyn.
+  4. Sygnatury portów nie zawierają typów `kotlinx.coroutines`. Biblioteka korutyn dochodzi do core
+     z pierwszym przypadkiem użycia, który jej wymaga (II.2: limity czasu, F-06), bez zmiany portów.
+  5. Błędy trwałości, efektów i dostarczenia są wynikiem (`ReadResult`, `WriteResult`, `EffectOutcome`),
+     nie wyjątkiem. Wyjątek z adaptera core traktuje jak `FAILED`/`Unavailable` (II.2).
+- **Uzasadnienie:** R-20 (wewnętrznie `suspend`, bez `GlobalScope`/`commonPool`), F-04 (czat bez SQL
+  i bez czekania), F-05/F-06 (wynik zapisu musi rozróżniać „nie zapisano” i „nie wiadomo”).
+- **Rozważone alternatywy:** `CompletableFuture` w portach — odrzucone, bo wewnątrz core obowiązuje `suspend`
+  (R-20), a `CompletionStage` zostaje dla publicznego API (III.6). Dodanie `kotlinx-coroutines` już
+  w I.3 — odrzucone, bo żadna funkcja jeszcze go nie potrzebuje, a testy wywołują porty helperem
+  `runSuspend` z biblioteki standardowej. Wyjątki zamiast wyników — odrzucone (łatwo pominąć „nieznane”).
+- **Realizacja:** I.3; dyspozytor i limity czasu — II.2.
+
+#### SK1-12. Port trwałości kar i wspólny kontrakt testów
+
+- **Data:** 2026-12-10 (I.3).
+- **Decyzja:**
+  1. `PunishmentStore`: `insert(kara, OperationId)`, `findById`, `findByOperation`, `findActive(cel, chwila)`.
+     Cofanie, historia i zmiana powodu dochodzą w II.2/II.7 razem z przypadkami użycia.
+  2. `ReadResult` = `Found` (także „nic nie znaleziono”: `null`/pusta lista) albo `Unavailable` (stan nieznany).
+     `WriteResult` = `Written`, `AlreadyWritten` (ta sama operacja zapisana wcześniej; zwraca zapisany wtedy
+     wiersz, nic nowego nie powstaje), `NotWritten`, `Unknown` (F-06). Tekst wyniku zawiera tylko nazwę klasy
+     przyczyny, bez komunikatu błędu (Y-03: komunikaty JDBC mogą zawierać adres i dane połączenia).
+  3. `findActive` zwraca kary dokładnie tego celu, niewygasłe w podanej chwili (`expiresAt` puste albo
+     późniejsze), bez porównania `issuedAt` z chwilą (decyzja 54), bez KICK, ze wszystkich zakresów (zakres
+     ocenia core), wszystkie kary tego samego typu (decyzja 12). Kolejność: `issuedAt`, potem tekst
+     identyfikatora (ten sam porządek co bajty UUID bez znaku, możliwy w SQL).
+  4. Moduł core publikuje `testFixtures` (wtyczka `java-test-fixtures`): `PunishmentStoreContract` (zestaw
+     testów, który dziedziczy test każdej implementacji), `InMemoryPunishmentStore` z symulacją awarii,
+     atrapy pozostałych portów, `MutableClock`, `runSuspend` i `TestPlatform`, czyli platformę z samych
+     atrap do testów core bez Minecrafta. Adapter SQLite (I.5) i kolejne silniki uruchamiają ten sam zestaw.
+- **Uzasadnienie:** decyzje 9, 10, 12, 30, 45, 54; F-05, F-06; §3.4 strategii (ponowienie nie tworzy drugiej
+  kary). Wspólny kontrakt testów gwarantuje, że atrapa w testach core zachowuje się jak prawdziwy magazyn.
+- **Rozważone alternatywy:** atrapy w każdym module testów osobno — odrzucone (rozjazd z kontraktem). Filtr
+  `issuedAt <= chwila` jak w 1.x/bridge — odrzucone (decyzja 54). Idempotencja w core zamiast w magazynie —
+  odrzucone, bo tylko transakcja magazynu chroni przed wyścigiem dwóch węzłów. Sortowanie po `UUID.compareTo` —
+  odrzucone (porównanie ze znakiem, niezgodne z porządkiem w SQL).
+- **Realizacja:** I.3; implementacja SQLite — I.5; kolejne operacje i silniki — II.2, II.7, VII.2.
+
+#### SK1-13. Kontrola granic modułów wspólnych
+
+- **Data:** 2026-12-12 (I.4).
+- **Decyzja:** zadanie `verifyPlatformBoundary` (w `buildSrc`, podpięte pod `check` każdego modułu z wtyczką
+  `punisherx.kotlin-module`) kończy się błędem, gdy: (1) bytecode dowolnego zestawu źródeł (`main`, `test`,
+  `testFixtures`) odwołuje się do pakietów Bukkit/Spigot/Paper/Folia/Velocity/BungeeCord/Adventure/Brigadier/NMS
+  i bibliotek związanych z platformą – także przez tekst (`Class.forName("org.bukkit...")`); (2) na classpath
+  (także `compileOnly`) pojawia się biblioteka platformy; (3) moduł zależy od modułu z wyższej warstwy.
+  Reguły są w jednym obiekcie `PlatformBoundary` (moduł nie może poszerzyć własnych zezwoleń); brak reguły dla
+  modułu z wtyczką = błąd konfiguracji. Moduł `:punisherx-storage` ma już regułę (api, common, core).
+  Testy `buildSrc` (`ClassConstantPoolTest`, `PlatformBoundaryTest`) uruchamiają się przy każdej przebudowie `buildSrc`.
+- **Uzasadnienie:** §3 i §7 strategii; sprawdzanie bytecode'u zamiast samych importów wyłapuje też odwołania
+  pośrednie i refleksyjne; jedna lista reguł eliminuje ciche rozluźnianie granic.
+- **Rozważone alternatywy:** ArchUnit/Konsist – odrzucone (nowa zależność, mniejsze pokrycie classpath);
+  grep po importach – odrzucone (omija refleksję i zależności); reguły w skryptach modułów – odrzucone.
+- **Realizacja:** I.4; test negatywny: tymczasowe `Class.forName("org.bukkit.Bukkit")` w core → błąd.
+
+#### SK1-14. Adapter trwałości przez SyntaxDB
+
+- **Data:** 2026-12-12 (I.5).
+- **Decyzja:**
+  1. Osobny moduł `punisherx-storage` (zależy od api, core; SyntaxDB tylko `compileOnly` – biblioteki pobiera
+     platforma, jak w Paper/Spigot), klasa `SyntaxDbPunishmentStore(Database, Executor)`. Blokujące JDBC działa na
+     przekazanym `Executor` (bez `kotlinx.coroutines`, wystarczy `suspendCoroutine`); odrzucenie zadania przez
+     executor (zamknięcie) daje `Unavailable`/`NotWritten`.
+  2. Nowe tabele `punisherx_punishments` i `punisherx_operations` (klucz główny = `OperationId`), niezależne od
+     tabel 1.x (migracja danych – VII.1). Typy kolumn przenośne (VARCHAR/BIGINT/TEXT), czas jako epoch ms (precyzja
+     poniżej ms jest tracona przy zapisie; zwrócona kara jest wersją zapisaną). Schemat tworzy `createSchema()`;
+     wersjonowanie migracji schematu dojdzie z II.2.
+  3. `insert` w jednej transakcji: odczyt operacji → `AlreadyWritten`, inaczej wstawienie kary i operacji.
+     Błąd przed zakończeniem instrukcji = `NotWritten` (po sprawdzeniu, czy operację zapisał równoległy węzeł →
+     wtedy `AlreadyWritten`); błąd po wykonaniu instrukcji, czyli przy COMMIT = `Unknown` (F-06).
+     `findActive` wyklucza typy związane z sesją (KICK) w SQL.
+  4. Test `SyntaxDbPunishmentStoreTest` dziedziczy `PunishmentStoreContract` i dodaje przypadki adaptera
+     (aktorzy, adresy, Unicode, brak osieroconej operacji, równoległe powtórzenia, zamknięta baza, zatrzymany executor).
+- **Uzasadnienie:** decyzje 9, 45, R-17; strategia §3.1 (storage tylko trzyma dane); osobny moduł pozwala
+  kontrolować granice (SK1-13) i dodać silniki w VII.2 bez zmian core.
+- **Rozważone alternatywy:** pakiet w core – odrzucone (SyntaxDB wciągnięty do core, granica §3). Mapowanie
+  `Dispatchers.IO` – odrzucone (zależność przed II.2). Rozszerzenie tabel 1.x – odrzucone (inne klucze, brak operacji).
+- **Realizacja:** I.5; walidacja na MySQL/PostgreSQL/MSSQL/MariaDB – VII.2.
+
+#### SK1-15. Pierwszy punkt uruchomienia Paper i usługa `PunisherXCore`
+
+- **Status:** zatwierdzone przez agenta (delegacja właściciela 2026-12-09). **Data:** 2026-12-12 (I.6).
+- **Decyzja:**
+  1. Jeden punkt wejścia core: `PunisherXCore.start(ports, store)` / `stop()` (pakiet `core.runtime`), z usługami
+     `status()` i `activePunishments(target)` (czas z zegara portu, awaria bazy = `Unavailable`, nigdy pusta lista).
+     Kolejne przypadki użycia dochodzą jako metody tej klasy, nie jako nowe punkty startu. Adapter i test używają tej samej ścieżki.
+  2. Nowy moduł `punisherx-paper-next` (alias `paper-next`, w `buildAll`): wtyczka `PunisherXNext` z własnym
+     `paper-plugin.yml`, bez kodu z `:punisherx-paper` (1.x pozostaje wydawanym produktem do migracji, VII). Nazwa
+     modułu zostanie zamieniona na `punisherx-paper` przy przełączeniu produktu. Artefakt: `PunisherX-Next-Paper-<wersja>.jar` (shadow).
+  3. Biblioteki (Kotlin stdlib, SyntaxDB, Hikari, SQLite) pobiera `PluginLoader` Papera z listy
+     `punisherx-libraries.txt` (wersje z katalogu wersji Gradle), nie są w jarze. Loader jest napisany w **Javie**:
+     działa przed dostępnością stdlib Kotlina (błąd `NoClassDefFoundError: kotlin/Pair` wykryty przy pierwszym uruchomieniu).
+  4. Adapter Paper (`PaperPlatform`): sesje z eventów join/quit (nowa sesja przy ponownym wejściu), scheduler na
+     schedulerach Paper (async/global/entity – działają też na Folii, bez wykrywania typu serwera), uprawnienia online
+     (`UNKNOWN` dla offline), efekty przez scheduler gracza. Teksty komunikatów to na razie klucz (katalog – Skok IV).
+     Zadeklarowane możliwości: tylko `REGION_THREADING = LIMITED`; reszta po testach.
+  5. Baza w szkielecie: SQLite w katalogu wtyczki (`punisherx-next.db`); wybór silnika i konfiguracja – Skok VII.
+- **Uzasadnienie:** strategia §6 Skok I (minimalny Paper uruchamia się i zamyka, niezależny test wywołuje usługę core);
+  §3.3 (adapter składa porty), zakaz drugiej aktywnej implementacji (nie kopiujemy 1.x).
+- **Rozważone alternatywy:** zmiana `punisherx-paper` w miejscu – odrzucone (miesza 1.x z 2.0, psuje wydawany produkt).
+  Loader w Kotlinie ze stdlib w jarze – odrzucone (kolizje bibliotek, sprzeczne z modelem pobierania). Wykrywanie
+  Folii w adapterze – odrzucone (decyzja 42).
+- **Weryfikacja:** test `PunisherXCoreTest` (fake porty), `PluginPackagingTest`; ręczny start/stop na Paper 1.21.1 + Java 21
+  (log: „core started” → „core stopped”, exit 0). Automatyczny smoke w CI – I.7.
+
+#### SK1-16. CI dla gałęzi rework i smoke test szkieletu Paper
+
+- **Status:** zatwierdzone przez agenta (delegacja właściciela 2026-12-09). **Data:** 2026-12-12 (I.7).
+- **Decyzja:** (1) job `verify` (`buildAll` + testy `tools/ci`) już obejmuje nowe moduły na każdej gałęzi, w tym `rework/**`
+  i `agent/**`; bez zmian. (2) Nowy job `next-smoke` w `buildexplorer.yml` (Java 21, matryca Paper `1.20.6` = minimum z
+  `api-version` i `1.21.1` = referencja) uruchamia `tools/ci/next_smoke.py`: pobiera Paper (ten sam mechanizm co `smoke.py`),
+  startuje z jarem `PunisherX-Next-Paper-*`, czeka na „PunisherX core started”, wysyła `stop`, wymaga exit 0, komunikatu
+  „core stopped” i braku wzorców błędów ładowania klas (wspólne `runtime_faults`). (3) `next-smoke` niczego nie publikuje i
+  nie jest zależnością `publish`; warunek pomijający `rework/**` i `agent/**` w `publish` pozostaje bez zmian.
+  (4) Stary `smoke.py`/`products.json` (1.x) nie są rozszerzane o szkielet – zostaną zastąpione przy przełączeniu produktu (VII.5).
+- **Uzasadnienie:** §6 Skok I (CI buduje i testuje istniejące moduły, bez publikacji niekompletnego produktu); osobny, prosty
+  smoke jest tańszy niż wciąganie szkieletu w sondę 1.x.
+- **Rozważone alternatywy:** dopisanie `paper-next` do `products.json` – odrzucone (sonda 1.x, kanały snapshot/publikacja).
+- **Weryfikacja:** `test_next_smoke.py` (werdykt), lokalnie Paper 1.20.6 build 151 i 1.21.1 build 133 – OK.
+
+## 9. Historia zmian
 
 | Data | Zmiana |
 |---|---|
 | 2026-12-10 | Utworzenie rejestru (P0.4): S-01…S-10, P-01…P-07, F-01…F-10, Y-01…Y-08, R-01…R-21, decyzje 1–63, B-01…B-05, O-01…O-09. |
+| 2026-12-10 | Skok I, I.1: SK1-01…SK1-04; O-02 rozstrzygnięte przez SK1-02. |
+| 2026-12-10 | I.2: SK1-05…SK1-09 (podstawowe pojęcia, czas kary, wynik operacji, katalog możliwości, klucze komunikatów). |
+| 2026-12-10 | I.3: SK1-10…SK1-12 (porty platformowe, model wykonania portów, port trwałości i kontrakt testów); doprecyzowanie decyzji 41 i 42. |
+| 2026-12-12 | I.4: SK1-13 (automat kontroli granic modułów wspólnych). |
+| 2026-12-12 | I.5: SK1-14 (adapter trwałości przez SyntaxDB, moduł `punisherx-storage`). |
+| 2026-12-12 | I.6: SK1-15 (usługa `PunisherXCore`, moduł `punisherx-paper-next`, loader bibliotek w Javie). |
+| 2026-12-12 | I.7: SK1-16 (job `next-smoke`, CI dla gałęzi rework). |

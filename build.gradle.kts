@@ -2,8 +2,8 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import java.util.zip.ZipFile
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 
+// The Kotlin Gradle plugin comes from buildSrc (one version for the convention plugins and the server modules).
 plugins {
-    alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.shadow) apply false
     alias(libs.plugins.dokka.javadoc) apply false
     alias(libs.plugins.hangar) apply false
@@ -18,6 +18,7 @@ description = "Advanced punishment system for Minecraft servers with commands li
 
 val syntaxCoreVersion = libs.versions.syntaxcore.get()
 val messageHandlerVersion = libs.versions.messagehandler.get()
+val kotlinVersion = libs.versions.kotlin.get()
 val databaseRuntimeDependencies = listOf(libs.syntaxdb.core, libs.hikari, libs.mysql.jdbc, libs.protobuf,
     libs.postgresql.jdbc, libs.mssql.jdbc, libs.sqlite.jdbc, libs.kotlin.stdlib)
 
@@ -55,9 +56,14 @@ subprojects {
 
 tasks.register("buildAll") {
     group = "build"
-    description = "Builds all enabled PunisherX server modules"
+    description = "Builds the shared PunisherX modules and all enabled server modules"
     val enabledBuilds = listOf(
+        ":punisherx-api",
+        ":punisherx-common",
+        ":punisherx-core",
+        ":punisherx-storage",
         ":punisherx-paper",
+        ":punisherx-paper-next",
         ":punisherx-spigot",
     ).filter { findProject(it) != null }
         .map { "$it:build" }
@@ -71,50 +77,50 @@ tasks.register("deploySpigotOnly") {
 }
 
 // Server plugins download their DB runtime instead of bundling it.
-subprojects {
+configure(subprojects.filter { it.name in setOf("punisherx-paper", "punisherx-spigot") }) {
+    // Captured at configuration time: the task must not touch Task.project while executing (W-B1).
+    val projectName = name
+    val platform = name.removePrefix("punisherx-")
     val verifyDatabaseBundle = tasks.register("verifyDatabaseBundle") {
         group = "verification"
         description = "Checks the database runtime packaging contract for server JARs"
+        val bundleFile = tasks.named<ShadowJar>("shadowJar").flatMap { it.archiveFile }
         doLast {
-            val bundle = tasks.named<ShadowJar>("shadowJar")
-            ZipFile(bundle.get().archiveFile.get().asFile).use { jar ->
-                if (project.name in setOf("punisherx-paper", "punisherx-spigot")) {
-                    val forbidden = listOf("pl/syntaxdevteam/core/", "pl/syntaxdevteam/syntaxdb/", "com/zaxxer/hikari/", "org/sqlite/",
-                        "com/mysql/", "org/postgresql/", "com/microsoft/sqlserver/", "kotlin/", "kotlinx/coroutines/")
-                    check(jar.entries().asSequence().none { entry -> forbidden.any { entry.name.startsWith(it) } }) {
-                        "Downloaded libraries must not be bundled in ${project.name}"
+            ZipFile(bundleFile.get().asFile).use { jar ->
+                val forbidden = listOf("pl/syntaxdevteam/core/", "pl/syntaxdevteam/syntaxdb/", "com/zaxxer/hikari/", "org/sqlite/",
+                    "com/mysql/", "org/postgresql/", "com/microsoft/sqlserver/", "kotlin/", "kotlinx/coroutines/")
+                check(jar.entries().asSequence().none { entry -> forbidden.any { entry.name.startsWith(it) } }) {
+                    "Downloaded libraries must not be bundled in $projectName"
+                }
+                val manifest = requireNotNull(jar.getEntry("$platform-libraries.yml"))
+                val text = jar.getInputStream(manifest).bufferedReader().use { it.readText() }
+                check(!text.contains("\${")) { "Unexpanded runtime library versions in $projectName" }
+                listOf("pl.syntaxdevteam:syntaxdb-core:", "com.zaxxer:HikariCP:",
+                    "com.mysql:mysql-connector-j:", "com.google.protobuf:protobuf-java:",
+                    "org.postgresql:postgresql:", "com.microsoft.sqlserver:mssql-jdbc:", "org.xerial:sqlite-jdbc:")
+                    .forEach { check(text.contains(it)) { "Missing runtime library $it in $projectName" } }
+                check(jar.entries().asSequence().none { entry ->
+                    entry.name.endsWith(".class") && entry.name.contains("net/kyori/")
+                }) { "Adventure belongs to the server or its platform MessageHandler artifact" }
+                check(text.contains("pl.syntaxdevteam:messageHandler-$platform:${messageHandlerVersion}")) {
+                    "Missing platform MessageHandler in $projectName"
+                }
+                check(text.contains("pl.syntaxdevteam:syntaxcore:${syntaxCoreVersion}")) {
+                    "Missing runtime SyntaxCore in $projectName"
+                }
+                if (platform == "paper") {
+                    check(text.lineSequence().filter { "net.kyori:" in it }
+                        .all { "net.kyori:adventure-nbt:" in it }) {
+                        "Paper supplies the Adventure components and serializers"
                     }
-                    val platform = project.name.removePrefix("punisherx-")
-                    val manifest = requireNotNull(jar.getEntry("$platform-libraries.yml"))
-                    val text = jar.getInputStream(manifest).bufferedReader().use { it.readText() }
-                    check(!text.contains("\${")) { "Unexpanded runtime library versions in ${project.name}" }
-                    listOf("pl.syntaxdevteam:syntaxdb-core:", "com.zaxxer:HikariCP:",
-                        "com.mysql:mysql-connector-j:", "com.google.protobuf:protobuf-java:",
-                        "org.postgresql:postgresql:", "com.microsoft.sqlserver:mssql-jdbc:", "org.xerial:sqlite-jdbc:")
-                        .forEach { check(text.contains(it)) { "Missing runtime library $it in ${project.name}" } }
-                    check(jar.entries().asSequence().none { entry ->
-                        entry.name.endsWith(".class") && entry.name.contains("net/kyori/")
-                    }) { "Adventure belongs to the server or its platform MessageHandler artifact" }
-                    check(text.contains("pl.syntaxdevteam:messageHandler-$platform:${messageHandlerVersion}")) {
-                        "Missing platform MessageHandler in ${project.name}"
+                }
+                if (platform == "spigot") {
+                    check(text.contains("org.jetbrains.kotlin:kotlin-stdlib:$kotlinVersion")) {
+                        "Libby must load the Kotlin runtime on Spigot"
                     }
-                    check(text.contains("pl.syntaxdevteam:syntaxcore:${syntaxCoreVersion}")) {
-                        "Missing runtime SyntaxCore in ${project.name}"
-                    }
-                    if (platform == "paper") {
-                        check(text.lineSequence().filter { "net.kyori:" in it }
-                            .all { "net.kyori:adventure-nbt:" in it }) {
-                            "Paper supplies the Adventure components and serializers"
-                        }
-                    }
-                    if (platform == "spigot") {
-                        check(text.contains("org.jetbrains.kotlin:kotlin-stdlib:${libs.versions.kotlin.get()}")) {
-                            "Libby must load the Kotlin runtime on Spigot"
-                        }
-                        val descriptor = jar.getInputStream(jar.getEntry("plugin.yml")).bufferedReader().use { it.readText() }
-                        check(!descriptor.contains("org.jetbrains.kotlin:kotlin-stdlib")) {
-                            "Spigot must load Kotlin through Libby"
-                        }
+                    val descriptor = jar.getInputStream(jar.getEntry("plugin.yml")).bufferedReader().use { it.readText() }
+                    check(!descriptor.contains("org.jetbrains.kotlin:kotlin-stdlib")) {
+                        "Spigot must load Kotlin through Libby"
                     }
                 }
             }
