@@ -996,6 +996,34 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 - **Weryfikacja:** `IdentityStartupTest` (6), `InMemoryIdentityBindingStoreTest` (4), `SyntaxDbIdentityBindingTest` (7), `SyntaxDbIdentityObservationsTest` (8),
   `PaperIdentityTest` (4); smoke Paper 1.21.1 – start i zatrzymanie z ustaloną tożsamością.
 
+#### SK2-03. Usługa kar w core: pionowy przekrój BAN (decyzja, zapis, efekt, bramka logowania)
+
+- **Status:** zatwierdzone przez agenta (delegacja właściciela 2026-12-09). **Data:** 2026-12-12 (II.2a).
+- **Decyzja:**
+  1. Jedna usługa `core/moderation/PunishmentService` (wołana przez `PunisherXCore.ban`/`checkLogin`); kolejne typy dochodzą jako jej metody.
+     Kolejność: walidacja → uprawnienie wykonawcy → ochrona celu → trwały zapis z `OperationId` → efekty. Cel jest już kontem (`PlayerId`);
+     rozpoznanie nicku robi wcześniej `TargetResolver`.
+  2. Uprawnienia: `punisherx.cmd.<typ>` dla gracza-wykonawcy (`UNKNOWN` = odmowa). Konsola, `Automatic` i `Integration` działają z mocy
+     właściciela serwera, bez sprawdzania węzła. Ochrona: `punisherx.bypass.<typ>` chroni tylko przy jawnym `GRANTED` – jednakowo dla celu online
+     i offline oraz każdego wykonawcy; `UNKNOWN` (offline bez wyszukiwania uprawnień) nie chroni. Ochrona nie daje żadnych uprawnień (U-2).
+     Pominięcie ochrony (`--force`) z osobnym węzłem – w III.5 (O-03).
+  3. Wynik zapisu: `Written`/`AlreadyWritten` → `Committed`; `NotWritten` → `Rejected(STORAGE_UNAVAILABLE)` bez efektów (F-05);
+     `Unknown` → `OperationResult.Unknown`; uzgodnienie = ponowienie tego samego żądania z tym samym `OperationId` (nigdy druga kara, F-06).
+  4. Rozłączenie przy BAN to egzekwowanie stanu, a nie jednorazowy efekt: ponowienie zapisanej operacji rozłącza gracza, jeśli nadal jest połączony
+     i ban obowiązuje tu i teraz. Brak sesji → brak raportu efektu. Błąd efektu → `DISCONNECT=FAILED`, kara zostaje (F-07). KICK (II.4) będzie inny.
+  5. Bramka logowania: aktywny BAN obowiązujący na tym węźle odmawia wejścia z ekranem najdłuższej kary (stała przed czasową); odczyt `Unavailable` →
+     `UnknownStatePolicy` (domyślnie `DENY`, klucz `login.state-unavailable`; `ALLOW` loguje każde wpuszczenie) – F-01.
+  6. Zakres: `ModerationSettings.localServer`; kara z zakresem serwera obowiązuje tylko na węźle o tym id; węzeł bez id egzekwuje tylko kary sieciowe.
+  7. Powód: przycięty, 1–512 znaków, inaczej `INVALID_REQUEST` (`field=reason`). Nakładające się bany są dozwolone (decyzja 12).
+  8. Klucze komunikatów: `punishment.ban.screen.permanent` (`reason`), `punishment.ban.screen.temporary` (`reason`, `expires_at` ISO-8601),
+     `login.state-unavailable`. Formatowanie daty należy do adaptera (język).
+- **Uzasadnienie:** §3.4 strategii (jeden przebieg operacji, brak sukcesu przed zapisem), F-01/F-05/F-06/F-07, decyzje 4, 12, 32; U-2, U-8.
+- **Rozważone alternatywy:** `UNKNOWN` ochrony = ochrona – odrzucone (bez wtyczki uprawnień nie dałoby się zbanować żadnego gracza offline;
+  1.x i tak karało offline); brak ponownego rozłączenia przy ponowieniu – odrzucone (po `Unknown` gracz zostałby na serwerze mimo zapisanego bana);
+  osobne klasy usług per typ – odrzucone (rozproszenie wspólnych kroków autoryzacji i zapisu).
+- **Weryfikacja:** `BanServiceTest` (15: uprawnienia, ochrona, walidacja, błędy bazy, `Unknown` + ponowienie, równoległość, czas, zakres,
+  restart na tym samym magazynie, polityka F-01).
+
 ## 9. Historia zmian
 
 | Data | Zmiana |
@@ -1010,3 +1038,4 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 | 2026-12-12 | I.7: SK1-16 (job `next-smoke`, CI dla gałęzi rework). |
 | 2026-12-12 | II.1a: SK2-01 (model tożsamości, autorytetu i rozpoznawania celu w core). |
 | 2026-12-12 | II.1b: SK2-02 (trwałe wiązanie tożsamości, rejestr nicków w SyntaxDB, start tożsamości w Paper). |
+| 2026-12-12 | II.2a: SK2-03 (usługa kar w core, przekrój BAN: decyzja, zapis, efekt, bramka logowania). |
