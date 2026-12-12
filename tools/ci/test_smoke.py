@@ -4,25 +4,36 @@ import subprocess
 import tomllib
 import unittest
 from unittest.mock import patch
+from xml.etree import ElementTree
 import smoke
 
 class RuntimeFixtureTests(unittest.TestCase):
     def test_buildtools_retries_maven_rate_limit_only(self):
-        for error in ('status code: 429', 'compilation failed'):
+        for error, retry in (
+            ('from/to central (https://repo.maven.apache.org/maven2): status code: 429', True),
+            ('from/to spigot (https://hub.spigotmc.org): status code: 429', False),
+            ('compilation failed', False),
+        ):
             with self.subTest(error=error), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
 
                 def build(command, **kwargs):
-                    if '-U' not in kwargs['env'].get('MAVEN_ARGS', ''):
+                    maven_args = kwargs['env']['MAVEN_ARGS']
+                    if maven_args == '-ntp':
                         kwargs['stdout'].write(error)
                         raise subprocess.CalledProcessError(1, command)
+                    original_flag, update_flag, settings_flag, settings = maven_args.split()
+                    self.assertEqual((original_flag, update_flag, settings_flag), ('-ntp', '-U', '--global-settings'))
+                    mirror = ElementTree.parse(settings).find('mirrors/mirror')
+                    self.assertEqual(mirror.findtext('mirrorOf'), 'central')
+                    self.assertEqual(mirror.findtext('url'), 'https://maven-central.storage-download.googleapis.com/maven2/')
 
                 with patch.object(smoke.subprocess, 'run', side_effect=build) as run, \
-                        patch.object(smoke.time, 'sleep'), patch.dict(smoke.os.environ, {'MAVEN_ARGS': '-ntp'}):
-                    if error.startswith('status code'):
+                        patch.dict(smoke.os.environ, {'MAVEN_ARGS': '-ntp'}):
+                    if retry:
                         smoke.build_spigot(root, '1.21.5', '/java21', root)
                         self.assertEqual(run.call_count, 2)
-                        self.assertEqual(run.call_args.kwargs['env']['MAVEN_ARGS'], '-ntp -U')
+                        self.assertEqual(run.call_args_list[0].args, run.call_args_list[1].args)
                         self.assertTrue((root / 'buildtools-retry.log').is_file())
                     else:
                         with self.assertRaises(subprocess.CalledProcessError):

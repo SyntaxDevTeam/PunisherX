@@ -6,8 +6,21 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 from pipeline import ROOT, check_artifact, download, manifest, request_json, sha256
+
+
+MAVEN_MIRROR_SETTINGS = """<settings>
+  <mirrors>
+    <mirror>
+      <id>google-maven-central</id>
+      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+      <mirrorOf>central</mirrorOf>
+    </mirror>
+  </mirrors>
+</settings>
+"""
 
 
 def build_spigot(build, version, java_home, log_dir):
@@ -20,15 +33,21 @@ def build_spigot(build, version, java_home, log_dir):
             subprocess.run(command, cwd=build, env=env, stdout=log, stderr=subprocess.STDOUT,
                            check=True, timeout=3600)
     except subprocess.CalledProcessError:
-        if 'status code: 429' not in log_path.read_text(errors='replace') or deadline - time.monotonic() <= 60:
+        log_text = log_path.read_text(errors='replace')
+        if not re.search(r'https://repo\.maven\.apache\.org/maven2[^\n]*status code: 429', log_text):
             raise
-        print('BuildTools hit a Maven rate limit. Retrying in 60 seconds.', flush=True)
-        time.sleep(60)
-        # Maven caches failed transfers. Recheck them while reusing the completed work.
-        env['MAVEN_ARGS'] = (env.get('MAVEN_ARGS', '') + ' -U').strip()
-        with (log_dir / 'buildtools-retry.log').open('w') as log:
-            subprocess.run(command, cwd=build, env=env, stdout=log, stderr=subprocess.STDOUT,
-                           check=True, timeout=max(1, deadline - time.monotonic()))
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise
+        print('BuildTools hit a Maven Central rate limit. Retrying via the Google mirror.', flush=True)
+        with tempfile.TemporaryDirectory(prefix='syntaxlab-maven-') as temp:
+            settings = Path(temp) / 'settings.xml'
+            settings.write_text(MAVEN_MIRROR_SETTINGS)
+            # Scope the alternate repository to Maven subprocesses in this retry.
+            env['MAVEN_ARGS'] = f"{env.get('MAVEN_ARGS', '')} -U --global-settings {settings}".strip()
+            with (log_dir / 'buildtools-retry.log').open('w') as log:
+                subprocess.run(command, cwd=build, env=env, stdout=log, stderr=subprocess.STDOUT,
+                               check=True, timeout=remaining)
 
 
 def server_jar(platform, version, directory):
