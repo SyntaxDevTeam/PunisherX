@@ -939,6 +939,36 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 - **Rozważone alternatywy:** dopisanie `paper-next` do `products.json` – odrzucone (sonda 1.x, kanały snapshot/publikacja).
 - **Weryfikacja:** `test_next_smoke.py` (werdykt), lokalnie Paper 1.20.6 build 151 i 1.21.1 build 133 – OK.
 
+### 8.2. Skok II — silnik kar, tożsamość, trwałość
+
+#### SK2-01. Model tożsamości, autorytetu i rozpoznawania celu w core
+
+- **Status:** zatwierdzone przez agenta (delegacja właściciela 2026-12-09). **Data:** 2026-12-12 (II.1a).
+- **Decyzja:**
+  1. `common/identity/IdentityText` – jedyny parser tekstu: literały IPv4/IPv6 (bez DNS; IPv4 bez zer wiodących; IPv6 z `::`,
+     ogonem IPv4 i strefą `%…` odrzucaną; IPv4-mapped → IPv4), UUID tylko w postaci 8-4-4-4-12, nick `[A-Za-z0-9_]{3,16}` (TZ-03, TZ-07, decyzja 34).
+  2. `core/identity/IdentityPolicy` – czysta funkcja (ustawienia + fakty platformy + zapisane wiązanie → `IdentityContext`
+     albo `IdentityProblem`). Reguły 1.x (TZ-01/02) zachowane: `auto` wg `online-mode`; `online`/`offline` muszą zgadzać się z trybem;
+     domyślny realm: `online` dla ONLINE, inaczej id serwera lub `network`; wiązanie = realm + przestrzeń
+     (`AUTHENTICATED` dla ONLINE i TRUSTED_PROXY, `UNAUTHENTICATED` dla OFFLINE); pierwsze zapisane wiązanie wygrywa, brak jawnego realm → dziedziczenie.
+     Zmiany względem 1.x: `trusted-proxy` wymaga `online-mode=false`, a raport adaptera `ForwardingState` (`ABSENT` → odmowa startu,
+     `UNKNOWN` → ostrzeżenie) poprawia U-46 (decyzja 33); realm `online` zastrzeżony dla UUID uwierzytelnionych, bo w 2.0 `PlayerId` = realm + UUID
+     bez przestrzeni (w 1.x przestrzeń była częścią domeny bazy).
+  3. `core/identity/TargetResolver` – jedyne miejsce rozpoznawania celu (komendy, GUI, API, proxy): literał IP (tylko gdy komenda przyjmuje adres),
+     `realm:uuid` lub UUID (realm węzła), nick jedynej bieżącej sesji; kilka sesji → `Ambiguous`; brak sesji → rejestr obserwacji
+     daje `Unconfirmed` z kandydatami (konta używające nadal nicku najpierw), wybór tylko przez `confirm` spośród oferowanych.
+     Błąd odczytu → `Unavailable` (nigdy „nieznany”, U-14). `ResolutionSource` trafi do decyzji kary (poprawka TZ-04, II.2).
+  4. Port `IdentityObservations` (rejestr nicków, TZ-05) z kontraktem `IdentityObservationsContract` i fałszywką w testFixtures:
+     starsza obserwacja nie zmienia bieżącego nicku, ale trafia do historii nazw; konta nigdy nie są scalane; realmy rozdzielne.
+- **Uzasadnienie:** §6 Skok II (jeden model tożsamości, nick nie jest identyfikatorem, nieznany/niejednoznaczny cel, zmiany nicku, IPv4/IPv6),
+  decyzje 32–34. Czyste reguły w core są testowalne bez Minecrafta i wspólne dla wszystkich platform.
+- **Rozważone alternatywy:** Guava `InetAddresses` w common – odrzucone (zależność tylko dla jednej funkcji, Guava niedostępna na każdej platformie
+  w tej samej wersji); `InetAddress.getByName` – odrzucone (może wykonać DNS); automatyczny wybór konta z rejestru przy jednym kandydacie –
+  odrzucone (nick może być ponownie użyty, decyzja 32); przestrzeń jako część `PlayerId` – odrzucone (zmiana publicznego API bez potrzeby, realm wystarcza).
+- **Poza zakresem:** zapis wiązania i rejestru w SyntaxDB oraz zapis obserwacji przy wejściu w Paper – II.1b; migracja kont – III.6 (decyzja 38);
+  odrzucanie BANIP adresów proxy/pętli – II.6.
+- **Weryfikacja:** `IdentityTextTest` (6), `IdentityPolicyTest` (8), `TargetResolverTest` (9), `InMemoryIdentityObservationsTest` (8, w tym kontrakt).
+
 ## 9. Historia zmian
 
 | Data | Zmiana |
@@ -951,3 +981,4 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 | 2026-12-12 | I.5: SK1-14 (adapter trwałości przez SyntaxDB, moduł `punisherx-storage`). |
 | 2026-12-12 | I.6: SK1-15 (usługa `PunisherXCore`, moduł `punisherx-paper-next`, loader bibliotek w Javie). |
 | 2026-12-12 | I.7: SK1-16 (job `next-smoke`, CI dla gałęzi rework). |
+| 2026-12-12 | II.1a: SK2-01 (model tożsamości, autorytetu i rozpoznawania celu w core). |
