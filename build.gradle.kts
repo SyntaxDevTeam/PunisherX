@@ -63,6 +63,7 @@ tasks.register("buildAll") {
         ":punisherx-core",
         ":punisherx-storage",
         ":punisherx-paper",
+        ":punisherx-paper-next",
         ":punisherx-spigot",
     ).filter { findProject(it) != null }
         .map { "$it:build" }

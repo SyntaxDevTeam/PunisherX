@@ -25,12 +25,14 @@ private val sharedModules = listOf(
 // Platform modules selectable with -Ppunisherx.build.modules=<alias,...> (default: all).
 private val availableModules = linkedMapOf(
     "paper" to "punisherx-paper",
+    "paper-next" to "punisherx-paper-next",
     "spigot" to "punisherx-spigot",
 )
 
 private fun normalizeModuleAlias(raw: String): String? {
     return when (raw.trim().lowercase().replace('_', '-')) {
         "paper", "punisherx-paper" -> "paper"
+        "paper-next", "punisherx-paper-next" -> "paper-next"
         "spigot", "punisherx-spigot" -> "spigot"
         else -> null
     }

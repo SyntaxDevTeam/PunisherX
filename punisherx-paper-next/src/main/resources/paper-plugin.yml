@@ -1,0 +1,8 @@
+name: PunisherXNext
+version: ${version}
+description: PunisherX 2.0 start-up skeleton. Not a release; do not install next to PunisherX 1.x.
+api-version: '1.20.6'
+folia-supported: true
+main: pl.syntaxdevteam.punisherx.paper.PunisherXNextPlugin
+loader: pl.syntaxdevteam.punisherx.paper.PunisherXLibraryLoader
+authors: [SyntaxDevTeam]

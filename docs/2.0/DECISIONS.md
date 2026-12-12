@@ -898,6 +898,32 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
   `Dispatchers.IO` – odrzucone (zależność przed II.2). Rozszerzenie tabel 1.x – odrzucone (inne klucze, brak operacji).
 - **Realizacja:** I.5; walidacja na MySQL/PostgreSQL/MSSQL/MariaDB – VII.2.
 
+#### SK1-15. Pierwszy punkt uruchomienia Paper i usługa `PunisherXCore`
+
+- **Status:** zatwierdzone przez agenta (delegacja właściciela 2026-12-09). **Data:** 2026-12-12 (I.6).
+- **Decyzja:**
+  1. Jeden punkt wejścia core: `PunisherXCore.start(ports, store)` / `stop()` (pakiet `core.runtime`), z usługami
+     `status()` i `activePunishments(target)` (czas z zegara portu, awaria bazy = `Unavailable`, nigdy pusta lista).
+     Kolejne przypadki użycia dochodzą jako metody tej klasy, nie jako nowe punkty startu. Adapter i test używają tej samej ścieżki.
+  2. Nowy moduł `punisherx-paper-next` (alias `paper-next`, w `buildAll`): wtyczka `PunisherXNext` z własnym
+     `paper-plugin.yml`, bez kodu z `:punisherx-paper` (1.x pozostaje wydawanym produktem do migracji, VII). Nazwa
+     modułu zostanie zamieniona na `punisherx-paper` przy przełączeniu produktu. Artefakt: `PunisherX-Next-Paper-<wersja>.jar` (shadow).
+  3. Biblioteki (Kotlin stdlib, SyntaxDB, Hikari, SQLite) pobiera `PluginLoader` Papera z listy
+     `punisherx-libraries.txt` (wersje z katalogu wersji Gradle), nie są w jarze. Loader jest napisany w **Javie**:
+     działa przed dostępnością stdlib Kotlina (błąd `NoClassDefFoundError: kotlin/Pair` wykryty przy pierwszym uruchomieniu).
+  4. Adapter Paper (`PaperPlatform`): sesje z eventów join/quit (nowa sesja przy ponownym wejściu), scheduler na
+     schedulerach Paper (async/global/entity – działają też na Folii, bez wykrywania typu serwera), uprawnienia online
+     (`UNKNOWN` dla offline), efekty przez scheduler gracza. Teksty komunikatów to na razie klucz (katalog – Skok IV).
+     Zadeklarowane możliwości: tylko `REGION_THREADING = LIMITED`; reszta po testach.
+  5. Baza w szkielecie: SQLite w katalogu wtyczki (`punisherx-next.db`); wybór silnika i konfiguracja – Skok VII.
+- **Uzasadnienie:** strategia §6 Skok I (minimalny Paper uruchamia się i zamyka, niezależny test wywołuje usługę core);
+  §3.3 (adapter składa porty), zakaz drugiej aktywnej implementacji (nie kopiujemy 1.x).
+- **Rozważone alternatywy:** zmiana `punisherx-paper` w miejscu – odrzucone (miesza 1.x z 2.0, psuje wydawany produkt).
+  Loader w Kotlinie ze stdlib w jarze – odrzucone (kolizje bibliotek, sprzeczne z modelem pobierania). Wykrywanie
+  Folii w adapterze – odrzucone (decyzja 42).
+- **Weryfikacja:** test `PunisherXCoreTest` (fake porty), `PluginPackagingTest`; ręczny start/stop na Paper 1.21.1 + Java 21
+  (log: „core started” → „core stopped”, exit 0). Automatyczny smoke w CI – I.7.
+
 ## 9. Historia zmian
 
 | Data | Zmiana |
@@ -908,3 +934,4 @@ Decyzje podjęte w trakcie skoków I–VII. Status jak w całym rejestrze: zatwi
 | 2026-12-10 | I.3: SK1-10…SK1-12 (porty platformowe, model wykonania portów, port trwałości i kontrakt testów); doprecyzowanie decyzji 41 i 42. |
 | 2026-12-12 | I.4: SK1-13 (automat kontroli granic modułów wspólnych). |
 | 2026-12-12 | I.5: SK1-14 (adapter trwałości przez SyntaxDB, moduł `punisherx-storage`). |
+| 2026-12-12 | I.6: SK1-15 (usługa `PunisherXCore`, moduł `punisherx-paper-next`, loader bibliotek w Javie). |
