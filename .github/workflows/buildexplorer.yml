@@ -14,7 +14,7 @@ concurrency:
 jobs:
   verify:
     name: Verify repository
-    runs-on: runs-on: namespace-profile-sdt
+    runs-on: namespace-profile-sdt
     steps:
     - name: Checkout
       uses: actions/checkout@v7
@@ -63,7 +63,7 @@ jobs:
     name: SyntaxLab / ${{ matrix.product }} / ${{ matrix.platform }} / ${{ matrix.version }}
     needs: verify
     if: needs.verify.outputs.has_snapshot == 'true'
-    runs-on: runs-on: namespace-profile-sdt
+    runs-on: namespace-profile-sdt
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -122,7 +122,7 @@ jobs:
     - runtime
     if: ${{ always() && github.event_name == 'push' && needs.verify.result == 'success' && (needs.runtime.result == 'success'
       || (needs.verify.outputs.has_snapshot == 'false' && needs.runtime.result == 'skipped')) }}
-    runs-on: runs-on: namespace-profile-sdt
+    runs-on: namespace-profile-sdt
     timeout-minutes: 15
     permissions:
       contents: write
