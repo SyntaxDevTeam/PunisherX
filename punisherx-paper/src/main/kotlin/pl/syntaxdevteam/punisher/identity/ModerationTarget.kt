@@ -4,7 +4,7 @@ import com.google.common.net.InetAddresses
 import java.util.UUID
 
 sealed interface ModerationTarget {
-    data class PlayerTarget(val uuid: UUID) : ModerationTarget
+    data class PlayerTarget(val uuid: UUID, val name: String) : ModerationTarget
     data class IpTarget(val address: String) : ModerationTarget
 }
 

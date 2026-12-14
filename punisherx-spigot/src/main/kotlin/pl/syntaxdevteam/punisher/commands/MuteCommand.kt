@@ -1,5 +1,5 @@
 package pl.syntaxdevteam.punisher.commands
-import pl.syntaxdevteam.punisher.identity.resolvePlayerUuidOrNotify
+import pl.syntaxdevteam.punisher.identity.resolveIdentityOrNotify
 import pl.syntaxdevteam.punisher.compatibility.*
 
 import org.bukkit.Bukkit
@@ -20,8 +20,10 @@ class MuteCommand(private val plugin: PunisherX) : BasicCommand {
                 if (arguments.size < 2) {
                     stack.sender.sendMessage(plugin.messageHandler.stringMessageToComponent("mute", "usage"))
                 } else {
-                    val player = arguments[0]
-                    val uuid = (plugin.resolvePlayerUuidOrNotify(player, stack.sender) ?: return).toString()
+                    val identifier = arguments[0]
+                    val identity = plugin.resolveIdentityOrNotify(identifier, stack.sender) ?: return
+                    val uuid = identity.uuid.toString()
+                    val player = identity.canonicalName ?: identifier
                     val targetPlayer = Bukkit.getPlayer(UUID.fromString(uuid))
                     val isForce = options.force
                     if (targetPlayer != null) {

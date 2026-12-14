@@ -34,10 +34,12 @@ class BanIpCommand(private val plugin: PunisherX) : BasicCommand {
             return
         }
 
-        val rawTarget = arguments[0]
+        val identifier = arguments[0]
         val isForce = options.force
-        val target = plugin.resolveModerationTarget(rawTarget, stack.sender) ?: return
-        val targetUUID = (target as? ModerationTarget.PlayerTarget)?.uuid
+        val target = plugin.resolveModerationTarget(identifier, stack.sender) ?: return
+        val account = target as? ModerationTarget.PlayerTarget
+        val rawTarget = account?.name ?: identifier
+        val targetUUID = account?.uuid
         val playerIPs = when (target) {
             is ModerationTarget.IpTarget -> listOf(target.address)
             is ModerationTarget.PlayerTarget -> plugin.playerIPManager.getPlayerIPsByUUID(target.uuid.toString())

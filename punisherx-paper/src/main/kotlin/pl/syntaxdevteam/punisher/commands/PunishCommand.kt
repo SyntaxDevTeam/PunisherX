@@ -1,7 +1,7 @@
 package pl.syntaxdevteam.punisher.commands
 
 import pl.syntaxdevteam.punisher.identity.canonicalIp
-import pl.syntaxdevteam.punisher.identity.resolvePlayerUuidOrNotify
+import pl.syntaxdevteam.punisher.identity.resolveIdentityOrNotify
 import io.papermc.paper.ban.BanListType
 import io.papermc.paper.command.brigadier.BasicCommand
 import io.papermc.paper.command.brigadier.CommandSourceStack
@@ -41,7 +41,7 @@ class PunishCommand(private val plugin: PunisherX) : BasicCommand {
             return
         }
 
-        val targetName = arguments[0]
+        val identifier = arguments[0]
         val templateName = arguments[1]
         val template = plugin.punishTemplateManager.getTemplate(templateName)
         if (template == null) {
@@ -68,7 +68,9 @@ class PunishCommand(private val plugin: PunisherX) : BasicCommand {
             return
         }
 
-        val uuid = (plugin.resolvePlayerUuidOrNotify(targetName, stack.sender) ?: return)
+        val identity = plugin.resolveIdentityOrNotify(identifier, stack.sender) ?: return
+        val uuid = identity.uuid
+        val targetName = identity.canonicalName ?: identifier
         val templateReason = template.reason
         val computedLevel = if (requestedLevel != null) {
             requestedLevel

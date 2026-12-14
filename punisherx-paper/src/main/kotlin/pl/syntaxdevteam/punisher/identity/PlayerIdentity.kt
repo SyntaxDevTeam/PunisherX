@@ -60,7 +60,7 @@ class PlayerIdentityDirectory(val settings: IdentitySettings) {
     fun resolve(identifier: String): IdentityResolution {
         val explicit = runCatching { UUID.fromString(identifier) }.getOrNull()
             ?.takeIf { it.toString().equals(identifier, ignoreCase = true) }
-        if (explicit != null) return IdentityResolution.Resolved(PlayerIdentity(settings.realm, explicit, null, "explicit-uuid"))
+        if (explicit != null) return IdentityResolution.Resolved(PlayerIdentity(settings.realm, explicit, sessions[explicit]?.canonicalName, "explicit-uuid"))
         if (!playerNamePattern.matches(identifier)) return IdentityResolution.NotFound
         val matches = sessions.values.filter { it.canonicalName.equals(identifier, ignoreCase = true) }
         return when (matches.size) {

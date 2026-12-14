@@ -1,6 +1,6 @@
 package pl.syntaxdevteam.punisher.commands
 
-import pl.syntaxdevteam.punisher.identity.resolvePlayerUuidOrNotify
+import pl.syntaxdevteam.punisher.identity.resolveIdentityOrNotify
 import io.papermc.paper.ban.BanListType
 import io.papermc.paper.command.brigadier.BasicCommand
 import io.papermc.paper.command.brigadier.CommandSourceStack
@@ -24,8 +24,10 @@ class BanCommand(private var plugin: PunisherX) : BasicCommand {
                 if (arguments.size < 2) {
                     stack.sender.sendMessage(plugin.messageHandler.stringMessageToComponent("ban", "usage"))
                 } else {
-                    val player = arguments[0]
-                    val uuid = (plugin.resolvePlayerUuidOrNotify(player, stack.sender) ?: return)
+                    val identifier = arguments[0]
+                    val identity = plugin.resolveIdentityOrNotify(identifier, stack.sender) ?: return
+                    val uuid = identity.uuid
+                    val player = identity.canonicalName ?: identifier
                     val targetPlayer = Bukkit.getPlayer(uuid)
                     val isForce = options.force
                     if (targetPlayer != null) {

@@ -1,6 +1,6 @@
 package pl.syntaxdevteam.punisher.commands
 
-import pl.syntaxdevteam.punisher.identity.resolvePlayerUuidOrNotify
+import pl.syntaxdevteam.punisher.identity.resolveIdentityOrNotify
 import io.papermc.paper.command.brigadier.BasicCommand
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import org.bukkit.Bukkit
@@ -21,9 +21,10 @@ class WarnCommand(private val plugin: PunisherX) : BasicCommand {
                     stack.sender.sendMessage(plugin.messageHandler.stringMessageToComponent("warn", "usage"))
                 } else {
                     val identifier = arguments[0]
-                    val uuid = (plugin.resolvePlayerUuidOrNotify(identifier, stack.sender) ?: return)
+                    val identity = plugin.resolveIdentityOrNotify(identifier, stack.sender) ?: return
+                    val uuid = identity.uuid
+                    val player = identity.canonicalName ?: identifier
                     val targetPlayer = Bukkit.getPlayer(uuid)
-                    val player = targetPlayer?.name ?: identifier
                     val isForce = options.force
                     if (!isForce && targetPlayer != null && PermissionChecker.hasWithBypass(targetPlayer, PermissionChecker.PermissionKey.BYPASS_WARN)) {
                         stack.sender.sendMessage(plugin.messageHandler.stringMessageToComponent("error", "bypass", mapOf("player" to player)))

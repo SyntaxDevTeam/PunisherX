@@ -1,5 +1,5 @@
 package pl.syntaxdevteam.punisher.commands
-import pl.syntaxdevteam.punisher.identity.resolvePlayerUuidOrNotify
+import pl.syntaxdevteam.punisher.identity.resolveIdentityOrNotify
 import pl.syntaxdevteam.punisher.compatibility.*
 
 import org.bukkit.Bukkit
@@ -24,8 +24,10 @@ class UnjailCommand(private val plugin: PunisherX) : BasicCommand {
             return
         }
 
-        val playerName = arguments[0]
-        val uuid = (plugin.resolvePlayerUuidOrNotify(playerName, stack.sender) ?: return)
+        val identifier = arguments[0]
+        val identity = plugin.resolveIdentityOrNotify(identifier, stack.sender) ?: return
+        val uuid = identity.uuid
+        val playerName = identity.canonicalName ?: identifier
 
         if (!plugin.cache.isPlayerInCache(uuid)) {
             stack.sender.sendMessage(

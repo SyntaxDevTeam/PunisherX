@@ -1,6 +1,6 @@
 package pl.syntaxdevteam.punisher.commands
 
-import pl.syntaxdevteam.punisher.identity.resolvePlayerUuidOrNotify
+import pl.syntaxdevteam.punisher.identity.resolveIdentityOrNotify
 import pl.syntaxdevteam.punisher.compatibility.*
 
 import pl.syntaxdevteam.punisher.PunisherX
@@ -27,9 +27,12 @@ class UnpunishCommand(private val plugin: PunisherX) : BasicCommand {
                 "punish", "template_not_found", mapOf("template" to templateName)))
             return
         }
-        val uuid = (plugin.resolvePlayerUuidOrNotify(arguments[0], stack.sender) ?: return)
-        val placeholders = mapOf("player" to arguments[0], "template" to template.name, "operator" to stack.sender.name)
-        val undone = plugin.databaseHandler.undoPunishment(uuid.toString(), arguments[0], template.reason, template.name, stack.sender.name)
+        val identifier = arguments[0]
+        val identity = plugin.resolveIdentityOrNotify(identifier, stack.sender) ?: return
+        val uuid = identity.uuid
+        val targetName = identity.canonicalName ?: identifier
+        val placeholders = mapOf("player" to targetName, "template" to template.name, "operator" to stack.sender.name)
+        val undone = plugin.databaseHandler.undoPunishment(uuid.toString(), targetName, template.reason, template.name, stack.sender.name)
         if (undone == null) {
             stack.sender.sendMessage(plugin.messageHandler.stringMessageToComponent("unpunish", "db_error"))
             return
@@ -43,7 +46,7 @@ class UnpunishCommand(private val plugin: PunisherX) : BasicCommand {
             plugin.databaseHandler.getPunishments(uuid.toString()).none { it.type == "JAIL" }) {
             plugin.cache.removePunishment(uuid, notify = false, removeDatabase = false)
         }
-        plugin.commandLoggerPlugin.logCommand(stack.sender.name, "UNPUNISH", arguments[0], "${template.name}: history #${undone.first().id}")
+        plugin.commandLoggerPlugin.logCommand(stack.sender.name, "UNPUNISH", targetName, "${template.name}: history #${undone.first().id}")
         stack.sender.sendMessage(plugin.messageHandler.stringMessageToComponent("unpunish", if (silent) "silent_success" else "success", placeholders + ("id" to undone.first().id.toString())))
     }
 

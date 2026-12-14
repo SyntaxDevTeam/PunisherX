@@ -4,11 +4,14 @@ import org.bukkit.command.CommandSender
 import pl.syntaxdevteam.punisher.PunisherX
 import java.util.UUID
 
-fun PunisherX.resolvePlayerUuidOrNotify(identifier: String, sender: CommandSender): UUID? {
+fun PunisherX.resolvePlayerUuidOrNotify(identifier: String, sender: CommandSender): UUID? =
+    resolveIdentityOrNotify(identifier, sender)?.uuid
+
+fun PunisherX.resolveIdentityOrNotify(identifier: String, sender: CommandSender): PlayerIdentity? {
     val result = resolvePlayerIdentity(identifier)
     if (result is IdentityResolution.Resolved) {
         auditIdentityChoice(sender, result.identity, identifier)
-        return result.identity.uuid
+        return result.identity
     }
 
     val key = when (result) {
@@ -25,5 +28,5 @@ fun PunisherX.findConfirmedPlayerUuid(identifier: String): UUID? =
 
 fun PunisherX.resolveModerationTarget(identifier: String, sender: CommandSender): ModerationTarget? {
     canonicalIp(identifier)?.let { return ModerationTarget.IpTarget(it) }
-    return resolvePlayerUuidOrNotify(identifier, sender)?.let { ModerationTarget.PlayerTarget(it) }
+    return resolveIdentityOrNotify(identifier, sender)?.let { ModerationTarget.PlayerTarget(it.uuid, it.canonicalName ?: identifier) }
 }

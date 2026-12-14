@@ -1,5 +1,5 @@
 package pl.syntaxdevteam.punisher.commands
-import pl.syntaxdevteam.punisher.identity.resolvePlayerUuidOrNotify
+import pl.syntaxdevteam.punisher.identity.resolveIdentityOrNotify
 import pl.syntaxdevteam.punisher.compatibility.*
 
 import org.bukkit.Bukkit
@@ -16,8 +16,10 @@ class ClearAllCommand(private val plugin: PunisherX) : BasicCommand {
         val silent = options.silent
         if (PermissionChecker.hasWithLegacy(stack.sender, PermissionChecker.PermissionKey.CLEAR_ALL)) {
             if (arguments.isNotEmpty()) {
-                val player = arguments[0]
-                val uuid = (plugin.resolvePlayerUuidOrNotify(player, stack.sender) ?: return).toString()
+                val identifier = arguments[0]
+                val identity = plugin.resolveIdentityOrNotify(identifier, stack.sender) ?: return
+                val uuid = identity.uuid.toString()
+                val player = identity.canonicalName ?: identifier
                 val punishments = plugin.databaseHandler.getPunishments(uuid)
                 if (punishments.isNotEmpty()) {
                     punishments.forEach { punishment ->

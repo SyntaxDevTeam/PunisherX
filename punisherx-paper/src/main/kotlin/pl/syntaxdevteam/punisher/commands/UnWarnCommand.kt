@@ -1,6 +1,6 @@
 package pl.syntaxdevteam.punisher.commands
 
-import pl.syntaxdevteam.punisher.identity.resolvePlayerUuidOrNotify
+import pl.syntaxdevteam.punisher.identity.resolveIdentityOrNotify
 import io.papermc.paper.command.brigadier.BasicCommand
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import org.jetbrains.annotations.NotNull
@@ -17,8 +17,10 @@ class UnWarnCommand(private val plugin: PunisherX) : BasicCommand {
         val silent = options.silent
         if (PermissionChecker.hasWithLegacy(stack.sender, PermissionChecker.PermissionKey.UNWARN)) {
             if (arguments.isNotEmpty()) {
-                val player = arguments[0]
-                val uuid = (plugin.resolvePlayerUuidOrNotify(player, stack.sender) ?: return).toString()
+                val identifier = arguments[0]
+                val identity = plugin.resolveIdentityOrNotify(identifier, stack.sender) ?: return
+                val uuid = identity.uuid.toString()
+                val player = identity.canonicalName ?: identifier
                 val punishments = plugin.databaseHandler.getPunishments(uuid)
                 val warnPunishments = punishments.filter { it.type == "WARN" }
                 if (warnPunishments.isNotEmpty()) {

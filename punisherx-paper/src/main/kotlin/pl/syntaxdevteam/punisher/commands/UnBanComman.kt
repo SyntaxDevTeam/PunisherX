@@ -24,16 +24,18 @@ class UnBanCommand(private val plugin: PunisherX) : BasicCommand {
             return
         }
 
-        val playerOrIpOrUUID = arguments[0]
+        val identifier = arguments[0]
 
-        val target = plugin.resolveModerationTarget(playerOrIpOrUUID, stack.sender) ?: return
+        val target = plugin.resolveModerationTarget(identifier, stack.sender) ?: return
         if (target is ModerationTarget.IpTarget) {
             if (!unbanIP(stack, target.address, silent)) {
                 stack.sender.sendMessage(plugin.messageHandler.stringMessageToComponent("error", "ip_not_found", mapOf("ip" to target.address)))
             }
             return
         }
-        val uuid = (target as ModerationTarget.PlayerTarget).uuid.toString()
+        val account = target as ModerationTarget.PlayerTarget
+        val uuid = account.uuid.toString()
+        val playerOrIpOrUUID = account.name
 
         plugin.logger.debug("UUID for player $playerOrIpOrUUID: [$uuid]")
 
@@ -41,7 +43,7 @@ class UnBanCommand(private val plugin: PunisherX) : BasicCommand {
             return
         }
 
-        val ips = plugin.playerIPManager.getPlayerIPsByName(playerOrIpOrUUID)
+        val ips = plugin.playerIPManager.getPlayerIPsByUUID(uuid)
         plugin.logger.debug("Assigned IPs for player $playerOrIpOrUUID: $ips")
 
         val anyUnbanned = ips.map { ip -> unbanIP(stack, ip, silent) }.any { it }

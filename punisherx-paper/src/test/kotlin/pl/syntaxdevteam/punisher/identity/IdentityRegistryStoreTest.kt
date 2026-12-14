@@ -27,6 +27,9 @@ class IdentityRegistryStoreTest {
         val observed = directory.observe(uuid, ".Kharug9356")
         assertEquals(uuid, (directory.resolve(".kharug9356") as IdentityResolution.Resolved).identity.uuid)
         assertEquals(javaUuid, (directory.resolve("Kharug9356") as IdentityResolution.Resolved).identity.uuid)
+        val explicit = (directory.resolve(uuid.toString()) as IdentityResolution.Resolved).identity
+        assertEquals(".Kharug9356", explicit.canonicalName)
+        assertEquals("explicit-uuid", explicit.authority)
         IdentityRegistryStore.record(c, observed, 1L)
         directory.persisted(observed)
         directory.left(uuid)

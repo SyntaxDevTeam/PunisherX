@@ -1,6 +1,6 @@
 package pl.syntaxdevteam.punisher.commands
 
-import pl.syntaxdevteam.punisher.identity.resolvePlayerUuidOrNotify
+import pl.syntaxdevteam.punisher.identity.resolveIdentityOrNotify
 import io.papermc.paper.command.brigadier.BasicCommand
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import org.bukkit.Bukkit
@@ -26,14 +26,14 @@ class KickCommand(private val plugin: PunisherX) : BasicCommand {
             return
         }
 
-        val targetArg = arguments[0]
+        val identifier = arguments[0]
         val isForce = options.force
         val reason = arguments.drop(1).joinToString(" ")
         val punishmentType = "KICK"
         val start = System.currentTimeMillis()
         val formattedTime = plugin.timeHandler.formatTime(null)
 
-        if (targetArg.equals("all", ignoreCase = true)) {
+        if (identifier.equals("all", ignoreCase = true)) {
             Bukkit.getOnlinePlayers().forEach { target ->
                 if (target.name == stack.sender.name) return@forEach
 
@@ -86,7 +86,9 @@ class KickCommand(private val plugin: PunisherX) : BasicCommand {
             return
         }
 
-        val uuid = (plugin.resolvePlayerUuidOrNotify(targetArg, stack.sender) ?: return)
+        val identity = plugin.resolveIdentityOrNotify(identifier, stack.sender) ?: return
+        val uuid = identity.uuid
+        val targetArg = identity.canonicalName ?: identifier
         val targetPlayer = Bukkit.getPlayer(uuid)
 
         if (targetPlayer != null) {
