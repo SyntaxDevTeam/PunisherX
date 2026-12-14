@@ -4,7 +4,8 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-private val playerNamePattern = Regex("[A-Za-z0-9_]{3,16}")
+// Keep the Floodgate prefix as part of the name within the registry's 16-character limit.
+internal val playerNamePattern = Regex("(?:[A-Za-z0-9_]{3,16}|[.!*+~#-][A-Za-z0-9_]{1,15})")
 
 data class PlayerIdentity(val realm: String, val uuid: UUID, val canonicalName: String?, val authority: String)
 sealed interface IdentityResolution {

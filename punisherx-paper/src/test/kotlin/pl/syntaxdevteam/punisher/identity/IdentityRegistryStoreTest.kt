@@ -9,6 +9,7 @@ class IdentityRegistryStoreTest {
     private fun database(block: (Connection) -> Unit) {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { c ->
             c.createStatement().use { s ->
+                s.execute("CREATE TABLE punisherx_identity_migrations (source_uuid TEXT, state TEXT)")
                 s.execute("CREATE TABLE player_identity_domain (id INTEGER PRIMARY KEY, domain TEXT NOT NULL)")
                 s.execute("CREATE TABLE player_identities (realm_id TEXT, player_uuid TEXT, canonical_name TEXT, normalized_name TEXT, authority TEXT, last_confirmed_at BIGINT, version BIGINT, PRIMARY KEY(realm_id, player_uuid))")
                 s.execute("CREATE TABLE bridge_events (id INTEGER PRIMARY KEY, target TEXT, action TEXT, processed INTEGER)")
@@ -17,6 +18,24 @@ class IdentityRegistryStoreTest {
             block(c)
         }
     }
+    @Test fun `Floodgate prefix distinguishes Java and Bedrock sessions and survives logout`() = database { c ->
+        val settings = IdentitySettings.create("network", "trusted-proxy", false)
+        val directory = PlayerIdentityDirectory(settings)
+        val uuid = UUID.fromString("00000000-0000-0000-0009-01f18deaad35")
+        val javaUuid = UUID.randomUUID()
+        directory.joined(javaUuid, "Kharug9356")
+        val observed = directory.observe(uuid, ".Kharug9356")
+        assertEquals(uuid, (directory.resolve(".kharug9356") as IdentityResolution.Resolved).identity.uuid)
+        assertEquals(javaUuid, (directory.resolve("Kharug9356") as IdentityResolution.Resolved).identity.uuid)
+        IdentityRegistryStore.record(c, observed, 1L)
+        directory.persisted(observed)
+        directory.left(uuid)
+        val offline = directory.resolveKnown(".KHARUG9356", {
+            IdentityRegistryStore.findByName(c, settings.realm, it)
+        }, { emptySet() }, { false })
+        assertEquals(observed, (offline as IdentityResolution.Resolved).identity)
+    }
+
     @Test fun `database binding forbids another realm or online-offline domain`() = database { c ->
         val settings = IdentitySettings.create("network", "online", true)
         IdentityRegistryStore.bind(c, settings); IdentityRegistryStore.bind(c, settings)

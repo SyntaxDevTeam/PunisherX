@@ -132,7 +132,7 @@ internal object IdentityRegistryStore {
     fun record(connection: Connection, identity: PlayerIdentity, observedAt: Long) {
         require(observedAt >= 0)
         val name = requireNotNull(identity.canonicalName)
-        require(name.matches(Regex("[A-Za-z0-9_]{3,16}")))
+        require(name.matches(playerNamePattern))
         repeat(5) {
             val previous = connection.prepareStatement("SELECT last_confirmed_at, version FROM player_identities WHERE realm_id = ? AND player_uuid = ?").use {
                 it.setString(1, identity.realm); it.setString(2, identity.uuid.toString())
