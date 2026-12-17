@@ -71,7 +71,8 @@ class PunisherXApiImpl(private val databaseProvider: () -> DatabaseHandler) : Pu
 
     override fun isMuted(uuid: String): CompletableFuture<Boolean> {
         return CompletableFuture.supplyAsync {
-            databaseHandler.getPunishments(uuid).any { it.type.equals("MUTE", ignoreCase = true) }
+            val db = databaseHandler
+            db.getPunishments(uuid).any { it.type.equals("MUTE", ignoreCase = true) } || db.hasLinkedMute(uuid)
         }
     }
 

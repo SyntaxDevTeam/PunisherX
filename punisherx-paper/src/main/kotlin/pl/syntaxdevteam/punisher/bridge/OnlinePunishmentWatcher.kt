@@ -5,6 +5,7 @@ import org.bukkit.entity.Player
 import org.bukkit.scheduler.BukkitTask
 import pl.syntaxdevteam.core.platform.ServerEnvironment
 import pl.syntaxdevteam.punisher.PunisherX
+import pl.syntaxdevteam.punisher.compatibility.bedrock.enforcedPunishments
 import pl.syntaxdevteam.punisher.compatibility.multilineComponent
 import pl.syntaxdevteam.punisher.databases.PunishmentData
 import java.util.concurrent.TimeUnit
@@ -60,10 +61,9 @@ class OnlinePunishmentWatcher(private val plugin: PunisherX) {
     }
 
     private fun findActiveBan(player: Player): PunishmentData? {
-        val uuid = player.uniqueId.toString()
         val ip = player.address?.address?.hostAddress
 
-        val punishments = plugin.databaseHandler.getPunishments(uuid)
+        val punishments = plugin.enforcedPunishments(player.uniqueId, "BAN")
             .filter { plugin.punishmentManager.isPunishmentActive(it) }
         val ipPunishments = ip?.let { plugin.databaseHandler.getPunishmentsByIP(it) }?.filter {
             plugin.punishmentManager.isPunishmentActive(it)

@@ -651,6 +651,12 @@ class DatabaseHandler(private val plugin: PunisherX) {
     // Query helpers
     // ---------------------------------------------------------------------
 
+    internal fun hasLinkedMute(uuid: String): Boolean {
+        val id = runCatching { UUID.fromString(uuid) }.getOrNull() ?: return false
+        if (!id.toString().equals(uuid, ignoreCase = true)) return false
+        return plugin.bedrock.links.restrictions(id, "MUTE") { getPunishments(it.toString()) }.isNotEmpty()
+    }
+
     fun getPunishments(uuid: String, limit: Int? = null, offset: Int? = null): List<PunishmentData> {
         val params = mutableListOf<Any>(uuid)
         var sql = appendServerFilter("SELECT * FROM punishments WHERE uuid = ?", params, true)

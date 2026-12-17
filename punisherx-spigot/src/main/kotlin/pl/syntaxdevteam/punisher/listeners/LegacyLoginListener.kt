@@ -9,6 +9,7 @@ import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerLoginEvent
 import pl.syntaxdevteam.punisher.PunisherX
+import pl.syntaxdevteam.punisher.compatibility.bedrock.enforcedPunishments
 import pl.syntaxdevteam.punisher.identity.canonicalIp
 
 class LegacyLoginListener(private val plugin: PunisherX) : Listener {
@@ -29,7 +30,7 @@ class LegacyLoginListener(private val plugin: PunisherX) : Listener {
             val uuid = player.uniqueId.toString()
             val ip = canonicalIp(event.address.hostAddress) ?: event.address.hostAddress
 
-            val punishments = plugin.databaseHandler.getPunishments(uuid) + plugin.databaseHandler.getPunishmentsByIP(ip)
+            val punishments = plugin.enforcedPunishments(player.uniqueId, "BAN") + plugin.databaseHandler.getPunishmentsByIP(ip)
             if (punishments.isEmpty()) {
                 plugin.logger.debug("No punishments found for player: ${event.player.name}")
                 return
@@ -63,7 +64,7 @@ class LegacyLoginListener(private val plugin: PunisherX) : Listener {
                         event.disallow(PlayerLoginEvent.Result.KICK_BANNED, kickMessage.build())
                         plugin.logger.debug("Player ${event.player.name} was kicked for: $reason")
                     }
-                } else {
+                } else if (punishment.uuid == uuid) {
                     plugin.databaseHandler.removePunishment(uuid, punishment.type, true)
                     plugin.logger.debug("Punishment for UUID: $uuid has expired and has been removed")
                 }

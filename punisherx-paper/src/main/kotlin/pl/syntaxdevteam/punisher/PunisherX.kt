@@ -1,6 +1,7 @@
 package pl.syntaxdevteam.punisher
 
 import pl.syntaxdevteam.punisher.compatibility.bedrock.BedrockIntegration
+import pl.syntaxdevteam.punisher.compatibility.bedrock.ProxyAddresses
 import org.bukkit.Bukkit
 import pl.syntaxdevteam.core.permission.RoleBundles
 import org.bukkit.configuration.file.FileConfiguration
@@ -277,6 +278,9 @@ class PunisherX : JavaPlugin(), Listener {
         initializePlugin()
     }
 
+    @Volatile internal var proxyAddresses = ProxyAddresses()
+        private set
+
     @Volatile internal var bedrock = BedrockIntegration()
         private set
 
@@ -290,7 +294,9 @@ class PunisherX : JavaPlugin(), Listener {
         pluginInitializer = PluginInitializer(this)
         try {
             pluginInitializer.onEnable()
-            bedrock = BedrockIntegration.load(this)
+            bedrock = BedrockIntegration.load(this, identityDirectory?.settings?.onlineDomain == true)
+            proxyAddresses = ProxyAddresses.load(config) { logger.warning(it) }
+            server.onlinePlayers.forEach { proxyAddresses.join(it.uniqueId, it.address?.address?.hostAddress) }
         } catch (error: Exception) {
             // A plugin with no database must not keep accepting punishment commands.
             server.pluginManager.disablePlugin(this)

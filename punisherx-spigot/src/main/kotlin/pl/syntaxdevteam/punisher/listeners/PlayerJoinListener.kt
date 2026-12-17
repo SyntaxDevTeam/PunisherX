@@ -23,6 +23,7 @@ class PlayerJoinListener(
         val player = event.player
         plugin.playerIdentities.left(player.uniqueId)
         plugin.bedrock.sessions.close(player.uniqueId)
+        plugin.proxyAddresses.leave(player.uniqueId)
         IpVisibility.rememberPreference(plugin, player)
         plugin.databaseHandler.updateJailClock(player.uniqueId.toString(), pause = true)
         plugin.localPlayerSkins.capture(player)
@@ -41,6 +42,7 @@ class PlayerJoinListener(
             plugin.cache.addOrUpdatePunishment(event.player.uniqueId, it.end,
                 if (plugin.cache.isPlayerInCache(event.player.uniqueId)) null else event.player.location.clone())
         }
+        plugin.proxyAddresses.join(event.player.uniqueId, event.player.address?.address?.hostAddress)
         playerIPManager.handlePlayerJoin(event)
         punishmentChecker.handlePlayerJoin(event)
     }

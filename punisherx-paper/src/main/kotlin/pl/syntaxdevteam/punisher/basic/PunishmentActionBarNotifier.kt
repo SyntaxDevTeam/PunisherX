@@ -7,6 +7,7 @@ import org.bukkit.entity.Player
 import org.bukkit.scheduler.BukkitTask
 import pl.syntaxdevteam.core.platform.ServerEnvironment
 import pl.syntaxdevteam.punisher.PunisherX
+import pl.syntaxdevteam.punisher.compatibility.bedrock.enforcedPunishments
 import pl.syntaxdevteam.punisher.databases.PunishmentData
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -70,7 +71,7 @@ class PunishmentActionBarNotifier(private val plugin: PunisherX) {
 
         runCatching {
             onlinePlayers.forEach { player ->
-                val punishments = plugin.databaseHandler.getPunishments(player.uniqueId.toString())
+                val punishments = plugin.enforcedPunishments(player.uniqueId, "MUTE")
                     .filter { plugin.punishmentManager.isPunishmentActive(it) }
 
                 val actionBarMessage = buildActionBar(punishments, now) ?: return@forEach

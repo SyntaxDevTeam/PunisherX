@@ -241,6 +241,16 @@ integration:
       enabled: true
     geyser:
       enabled: true
+    linked-accounts:
+      # Read active BAN and MUTE from a linked Bedrock login. Never copy or merge records.
+      synchronize-punishments: false
+    proxy:
+      # Independent of client detection. Shared IP warnings never create a ban.
+      warn-about-shared-ip: true
+      shared-ip-threshold: 5
+      # Exact IPv4/IPv6 addresses excluded from player IP history and automatic IP targets.
+      # Explicit IP bans and existing bans remain effective.
+      infrastructure-addresses: []
     forms:
       enabled: true
       panel: true

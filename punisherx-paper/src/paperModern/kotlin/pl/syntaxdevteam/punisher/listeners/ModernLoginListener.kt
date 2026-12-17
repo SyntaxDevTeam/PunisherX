@@ -11,6 +11,7 @@ import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent
 import pl.syntaxdevteam.punisher.PunisherX
+import pl.syntaxdevteam.punisher.compatibility.bedrock.enforcedPunishments
 import pl.syntaxdevteam.punisher.compatibility.multilineComponent
 import java.time.Duration
 import java.util.Locale
@@ -109,7 +110,7 @@ class ModernLoginListener(private val plugin: PunisherX) : Listener {
         }
 
         plugin.logger.debug("Checking punishment for player: $playerName")
-        val punishments = plugin.databaseHandler.getPunishments(uuid.toString()) +
+        val punishments = plugin.enforcedPunishments(uuid, "BAN") +
                 plugin.databaseHandler.getPunishmentsByIP(ip)
 
         if (punishments.isEmpty()) {
@@ -145,7 +146,7 @@ class ModernLoginListener(private val plugin: PunisherX) : Listener {
 
                     return LoginAction.Deny(kickMessage)
                 }
-            } else {
+            } else if (punishment.uuid == uuid.toString()) {
                 plugin.databaseHandler.removePunishment(uuid.toString(), punishment.type, true)
                 plugin.logger.debug("Punishment for UUID: $uuid has expired and has been removed")
             }

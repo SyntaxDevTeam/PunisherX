@@ -5,6 +5,7 @@ import pl.syntaxdevteam.punisher.compatibility.*
 import me.clip.placeholderapi.expansion.PlaceholderExpansion
 import org.bukkit.entity.Player
 import pl.syntaxdevteam.punisher.PunisherX
+import pl.syntaxdevteam.punisher.compatibility.bedrock.enforcedPunishments
 import pl.syntaxdevteam.punisher.databases.PunishmentData
 import pl.syntaxdevteam.message.MessageHandler
 import java.text.SimpleDateFormat
@@ -52,7 +53,7 @@ class PlaceholderHandler(private val plugin: PunisherX) : PlaceholderExpansion()
 
     private fun getPunishmentEndTime(player: String, punishType: String): String? {
         val uuid = (plugin.findConfirmedPlayerUuid(player) ?: return null)
-        val punishments = plugin.databaseHandler.getPunishments(uuid.toString())
+        val punishments = plugin.enforcedPunishments(uuid, punishType)
         val punishData = punishments.find { it.type == punishType && it.end > System.currentTimeMillis() } ?: return null
         val punishment = when (punishType) {
             "MUTE" -> "mute_remaining_time"

@@ -12,6 +12,7 @@ import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerMoveEvent
 import pl.syntaxdevteam.core.SyntaxCore
 import pl.syntaxdevteam.punisher.PunisherX
+import pl.syntaxdevteam.punisher.compatibility.bedrock.enforcedPunishments
 import pl.syntaxdevteam.punisher.permissions.PermissionChecker
 import java.util.*
 import org.bukkit.entity.Player
@@ -116,7 +117,7 @@ class PunishmentChecker(private val plugin: PunisherX) : Listener {
     internal fun isChatRestricted(uuid: UUID): Boolean {
         if (!plugin.isEnabled || plugin.punishmentChecker !== this) return false
         return try {
-            plugin.databaseHandler.getPunishments(uuid.toString()).any {
+            plugin.enforcedPunishments(uuid, "MUTE").any {
                 restrictsChat(it.type) && plugin.punishmentManager.isPunishmentActive(it)
             }
         } catch (e: Exception) {
@@ -135,7 +136,7 @@ class PunishmentChecker(private val plugin: PunisherX) : Listener {
             val uuid = player.uniqueId.toString()
             val plainMessage = event.message
 
-            val punishments = plugin.databaseHandler.getPunishments(uuid)
+            val punishments = plugin.enforcedPunishments(player.uniqueId, "MUTE")
             if (punishments.isEmpty()) {
                 plugin.logger.debug("No punishments found for player: $playerName")
                 return
@@ -168,6 +169,7 @@ class PunishmentChecker(private val plugin: PunisherX) : Listener {
                     return
                 }
 
+                if (punishment.uuid != uuid) continue
                 plugin.databaseHandler.removePunishment(uuid, punishment.type, true)
                 plugin.logger.debug("Punishment for UUID: $uuid has expired and has been removed")
             }
@@ -186,7 +188,7 @@ class PunishmentChecker(private val plugin: PunisherX) : Listener {
             val uuid = player.uniqueId.toString()
             val originalCommand = event.message.split(" ")[0]
             val command = originalCommand.lowercase(Locale.getDefault()).removePrefix("/")
-            val punishments = plugin.databaseHandler.getPunishments(uuid)
+            val punishments = plugin.enforcedPunishments(player.uniqueId, "MUTE")
 
             if (plugin.config.getBoolean("mute.pm")) {
                 val muteCommands = plugin.config.getStringList("mute.cmd")
@@ -201,7 +203,7 @@ class PunishmentChecker(private val plugin: PunisherX) : Listener {
                             val muteMessage = plugin.messageHandler.stringMessageToComponent("mute", "mute_info_message", mapOf("reason" to reason, "time" to duration))
 
                             player.sendMessage(muteMessage)
-                        } else if (punishment.type == "MUTE") {
+                        } else if (punishment.type == "MUTE" && punishment.uuid == uuid) {
                             plugin.databaseHandler.removePunishment(uuid, "MUTE", true)
                             plugin.logger.debug("Punishment for UUID: $uuid has expired and has been removed")
                         }

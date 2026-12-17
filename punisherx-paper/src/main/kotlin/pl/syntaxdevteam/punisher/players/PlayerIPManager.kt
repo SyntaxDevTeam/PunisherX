@@ -49,7 +49,7 @@ class PlayerIPManager(private val plugin: PunisherX, val geoIPHandler: GeoIPHand
         val playerUUID = player.uniqueId.toString()
         val playerIP = player.address?.address?.hostAddress?.let { canonicalIp(it) }
 
-        if (playerIP == null) return
+        if (playerIP == null || plugin.proxyAddresses.excluded(playerIP)) return
 
         plugin.schedulerAdapter.runAsync(Runnable {
             val country = geoIPHandler.getCountry(playerIP)
@@ -173,7 +173,7 @@ class PlayerIPManager(private val plugin: PunisherX, val geoIPHandler: GeoIPHand
     fun getPlayerIPsByUUID(playerUUID: String): List<String> {
         plugin.logger.debug("Fetching all IPs for UUID: $playerUUID")
         return getAllDecryptedRecords()
-            .filter { it.playerUUID.equals(playerUUID, ignoreCase = true) }
+            .filter { it.playerUUID.equals(playerUUID, ignoreCase = true) && !plugin.proxyAddresses.excluded(it.playerIP) }
             .map { it.playerIP }
             .also { plugin.logger.debug("Found IPs for UUID $playerUUID: $it") }
     }
