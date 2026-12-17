@@ -95,6 +95,20 @@ internal object IdentityRegistryStore {
         finally { connection.autoCommit = previous }
     }
 
+    fun findName(connection: Connection, realm: String, uuid: UUID): String? =
+        connection.prepareStatement(
+            """
+            SELECT p.canonical_name FROM player_identities p
+            WHERE p.realm_id = ? AND p.player_uuid = ? AND NOT EXISTS (
+                SELECT 1 FROM punisherx_identity_migrations m WHERE m.source_uuid = p.player_uuid AND m.state = 'COMPLETED'
+            )
+            """.trimIndent(),
+        ).use { statement ->
+            statement.setString(1, realm)
+            statement.setString(2, uuid.toString())
+            statement.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+        }
+
     fun findByName(connection: Connection, realm: String, normalizedName: String): List<PlayerIdentity> =
         connection.prepareStatement(
             """
@@ -132,7 +146,7 @@ internal object IdentityRegistryStore {
     fun record(connection: Connection, identity: PlayerIdentity, observedAt: Long) {
         require(observedAt >= 0)
         val name = requireNotNull(identity.canonicalName)
-        require(name.matches(playerNamePattern))
+        require(isPlayerName(name)) { "Unsupported player name format or length" }
         repeat(5) {
             val previous = connection.prepareStatement("SELECT last_confirmed_at, version FROM player_identities WHERE realm_id = ? AND player_uuid = ?").use {
                 it.setString(1, identity.realm); it.setString(2, identity.uuid.toString())

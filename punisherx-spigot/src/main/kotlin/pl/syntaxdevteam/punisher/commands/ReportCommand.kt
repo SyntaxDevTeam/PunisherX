@@ -56,7 +56,8 @@ class ReportCommand(private val plugin: PunisherX) : BasicCommand {
             return
         }
 
-        if (plugin.config.getString("reports.player-interface", "AUTO").equals("BOOK", true)) {
+        val bedrock = plugin.isBedrock(sender)
+        if (!bedrock && plugin.config.getString("reports.player-interface", "AUTO").equals("BOOK", true)) {
             ReportBookService(plugin).openReport(sender, target)
             return
         }

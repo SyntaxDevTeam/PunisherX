@@ -1,5 +1,6 @@
 package pl.syntaxdevteam.punisher.gui
 
+import pl.syntaxdevteam.punisher.identity.actionTarget
 import org.bukkit.GameMode
 import org.bukkit.OfflinePlayer
 import org.bukkit.entity.Player
@@ -66,9 +67,9 @@ class GuiPunishmentService(private val plugin: PunisherX) {
                         "WARN" -> "warned"
                         else -> type.lowercase()
                     }
-                    plugin.actionExecutor.executeAction(actionKey, name, placeholders)
+                    plugin.actionExecutor.executeAction(actionKey, actionTarget(name, target.uniqueId), placeholders)
                     if (type.equals("WARN", true)) {
-                        plugin.actionExecutor.executeWarnCountActions(name, warnCount)
+                        plugin.actionExecutor.executeWarnCountActions(actionTarget(name, target.uniqueId), warnCount)
                     }
                     val seePermission = when (type.uppercase()) {
                         "BAN" -> PermissionChecker.PermissionKey.SEE_BAN

@@ -59,13 +59,14 @@ class ReportCommand(private val plugin: PunisherX) : BasicCommand {
             return
         }
 
-        if (plugin.config.getString("reports.player-interface", "AUTO").equals("BOOK", true)) {
+        val bedrock = plugin.isBedrock(sender)
+        if (!bedrock && plugin.config.getString("reports.player-interface", "AUTO").equals("BOOK", true)) {
             ReportBookService(plugin).openReport(sender, target)
             return
         }
 
         val mode = plugin.config.getString("reports.player-interface", "AUTO")
-        val useDialogs = !mode.equals("GUI", true) && (mode.equals("DIALOG", true) || plugin.config.getBoolean("reports.use-dialogs", true)) &&
+        val useDialogs = !bedrock && !mode.equals("GUI", true) && (mode.equals("DIALOG", true) || plugin.config.getBoolean("reports.use-dialogs", true)) &&
             plugin.versionCompatibility.supports(VersionCompatibility.CompatibilityFlag.DIALOGS)
         if (useDialogs) {
             val opened = runCatching { PaperModernFeatures.load(plugin).openReport(sender, target) }

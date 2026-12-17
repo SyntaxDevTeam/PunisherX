@@ -234,6 +234,13 @@ geoDatabase:
 # Channel is the Minecraft channel name from DiscordSRV's Channels map.
 # --silent always suppresses public announcements.
 integration:
+  # Prefer inventory menus for detected Bedrock clients. No API is required.
+  bedrock:
+    enabled: true
+    floodgate:
+      enabled: true
+    geyser:
+      enabled: true
   discordsrv:
     enabled: true
     block-muted-chat: true

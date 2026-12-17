@@ -18,6 +18,33 @@ class IdentityRegistryStoreTest {
             block(c)
         }
     }
+    @Test fun `offline UUID restores a confirmed name only in its original realm before migration`() = database { c ->
+        val directory = PlayerIdentityDirectory(IdentitySettings.create("network", "trusted-proxy", false))
+        val uuid = UUID.randomUUID()
+        fun byUuid() = (directory.resolveKnown(uuid.toString(), { error("name lookup") },
+            { error("legacy lookup") }, { false }, { IdentityRegistryStore.findName(c, "network", it) })
+            as IdentityResolution.Resolved).identity
+        for ((index, name) in listOf("@Steve", "BE.Steve", ".Two Words", ".1234567890123456").withIndex()) {
+            val observed = directory.observe(uuid, name)
+            assertEquals(observed, (directory.resolve(name) as IdentityResolution.Resolved).identity)
+            directory.left(uuid)
+            assertEquals(name, byUuid().canonicalName)
+            IdentityRegistryStore.record(c, observed, index.toLong() + 1)
+            directory.persisted(observed)
+            assertEquals(name, byUuid().canonicalName)
+            assertNull(IdentityRegistryStore.findName(c, "other", uuid))
+        }
+        c.createStatement().use { it.execute("INSERT INTO punisherx_identity_migrations VALUES ('$uuid','COMPLETED')") }
+        assertNull(byUuid().canonicalName)
+        assertEquals(uuid, byUuid().uuid)
+        assertEquals(uuid.toString(), actionTarget(".Two Words", uuid))
+        assertEquals(uuid.toString(), actionTarget("@a", uuid))
+        assertEquals(".Steve", actionTarget(".Steve", uuid))
+        for (invalid in listOf("127.0.0.1", "2001:db8::1", "<red>Nick", "A".repeat(65), "Nick\n")) {
+            assertFalse(isPlayerName(invalid))
+        }
+    }
+
     @Test fun `Floodgate prefix distinguishes Java and Bedrock sessions and survives logout`() = database { c ->
         val settings = IdentitySettings.create("network", "trusted-proxy", false)
         val directory = PlayerIdentityDirectory(settings)

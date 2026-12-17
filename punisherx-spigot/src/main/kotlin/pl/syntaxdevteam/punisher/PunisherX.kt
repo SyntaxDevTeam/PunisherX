@@ -1,5 +1,6 @@
 package pl.syntaxdevteam.punisher
 
+import pl.syntaxdevteam.punisher.compatibility.bedrock.BedrockIntegration
 import org.bukkit.command.CommandSender
 import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.event.HandlerList
@@ -245,6 +246,7 @@ class PunisherX : SpigotPluginBootstrap(), Listener {
                 { name -> databaseHandler.findObservedPlayers(realm, name) },
                 legacy::find,
                 { uuid -> databaseHandler.supersedesLegacyProfile(realm, uuid) },
+                { uuid -> databaseHandler.findObservedName(realm, uuid) },
             )
             if (identityDirectory === directory) result else IdentityResolution.Unavailable
         } catch (error: Exception) {
@@ -263,6 +265,10 @@ class PunisherX : SpigotPluginBootstrap(), Listener {
         initializePlugin()
     }
 
+    @Volatile private var bedrock = BedrockIntegration()
+
+    internal fun isBedrock(player: org.bukkit.entity.Player): Boolean = bedrock.isBedrock(player.uniqueId)
+
     private fun initializePlugin() {
         val removed = PluginRegistrations.clearStale(this) { owner -> cancelPluginTasks(owner) }
         if (removed > 0) {
@@ -271,6 +277,7 @@ class PunisherX : SpigotPluginBootstrap(), Listener {
         pluginInitializer = PluginInitializer(this)
         try {
             pluginInitializer.onEnable()
+            bedrock = BedrockIntegration.load(this)
         } catch (error: Exception) {
             // A plugin with no database must not keep accepting punishment commands.
             server.pluginManager.disablePlugin(this)

@@ -1,5 +1,6 @@
 package pl.syntaxdevteam.punisher.gui
 
+import pl.syntaxdevteam.punisher.identity.actionTarget
 import org.bukkit.GameMode
 import org.bukkit.Location
 import org.bukkit.OfflinePlayer
@@ -56,8 +57,8 @@ class GuiPunishmentService(private val plugin: PunisherX) {
                     plugin.commandLoggerPlugin.logCommand(operator.name, type.uppercase(), name, reason)
                     plugin.messageHandler.getSmartMessage(type.lowercase(), type.lowercase(), placeholders).forEach(operator::sendMessage)
                     val actionKey = mapOf("BAN" to "banned", "JAIL" to "jailed", "MUTE" to "muted", "WARN" to "warned")[type.uppercase()] ?: type.lowercase()
-                    plugin.actionExecutor.executeAction(actionKey, name, placeholders)
-                    if (type.equals("WARN", true)) plugin.actionExecutor.executeWarnCountActions(name, warnCount)
+                    plugin.actionExecutor.executeAction(actionKey, actionTarget(name, target.uniqueId), placeholders)
+                    if (type.equals("WARN", true)) plugin.actionExecutor.executeWarnCountActions(actionTarget(name, target.uniqueId), warnCount)
                     val seePermission = mapOf(
                         "BAN" to PermissionChecker.PermissionKey.SEE_BAN, "JAIL" to PermissionChecker.PermissionKey.SEE_JAIL,
                         "MUTE" to PermissionChecker.PermissionKey.SEE_MUTE, "WARN" to PermissionChecker.PermissionKey.SEE_WARN

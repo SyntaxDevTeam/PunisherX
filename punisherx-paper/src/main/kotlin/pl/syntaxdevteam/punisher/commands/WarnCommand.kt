@@ -1,5 +1,6 @@
 package pl.syntaxdevteam.punisher.commands
 
+import pl.syntaxdevteam.punisher.identity.actionTarget
 import pl.syntaxdevteam.punisher.identity.resolveIdentityOrNotify
 import io.papermc.paper.command.brigadier.BasicCommand
 import io.papermc.paper.command.brigadier.CommandSourceStack
@@ -64,7 +65,7 @@ class WarnCommand(private val plugin: PunisherX) : BasicCommand {
                     if (isForce) {
                         plugin.logger.warning("Force-warned by ${stack.sender.name} on $player")
                     }
-                    plugin.actionExecutor.executeWarnCountActions(player, warnCount, silent = silent, mark = options.mark)
+                    plugin.actionExecutor.executeWarnCountActions(actionTarget(player, uuid), warnCount, silent = silent, mark = options.mark)
                 }
             } else {
                 stack.sender.sendMessage(plugin.messageHandler.stringMessageToComponent("warn", "usage"))

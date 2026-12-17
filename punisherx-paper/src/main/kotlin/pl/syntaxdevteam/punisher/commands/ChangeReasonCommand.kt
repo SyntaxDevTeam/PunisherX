@@ -13,7 +13,7 @@ class ChangeReasonCommand(private val plugin: PunisherX) : BasicCommand {
 
     override fun execute(@NotNull stack: CommandSourceStack, @NotNull args: Array<String>) {
         if (PermissionChecker.hasWithLegacy(stack.sender, PermissionChecker.PermissionKey.CHANGE_REASON)) {
-            val useDialog = stack.sender is Player &&
+            val useDialog = stack.sender is Player && !plugin.isBedrock(stack.sender as Player) &&
                 args.size <= 1 &&
                 plugin.config.getBoolean("dialogs.use-change-reason", true) &&
                 plugin.versionCompatibility.supports(VersionCompatibility.CompatibilityFlag.DIALOGS)

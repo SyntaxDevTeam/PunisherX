@@ -4,8 +4,16 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-// Keep the Floodgate prefix as part of the name within the registry's 16-character limit.
-internal val playerNamePattern = Regex("(?:[A-Za-z0-9_]{3,16}|[.!*+~#-][A-Za-z0-9_]{1,15})")
+// Only confirmed sessions or records can supply a UUID. Keep prefixes in the lookup key.
+internal fun isPlayerName(name: String): Boolean =
+    name.length in 1..64 && (simpleName.matches(name) || prefixedName.matches(name))
+
+private val simpleName = Regex("[A-Za-z0-9_]+(?: [A-Za-z0-9_]+)*")
+private val prefixedName = Regex("(?:[A-Za-z_][A-Za-z0-9_]*)?[.!*+~#@-]+[A-Za-z0-9_]+(?: [A-Za-z0-9_]+)*")
+
+// A selector or a multi-word gamertag must never become a command argument.
+internal fun actionTarget(name: String, uuid: UUID): String =
+    if (!isPlayerName(name) || ' ' in name || name.startsWith('@') || name.startsWith("--")) uuid.toString() else name
 
 data class PlayerIdentity(val realm: String, val uuid: UUID, val canonicalName: String?, val authority: String)
 sealed interface IdentityResolution {
@@ -61,7 +69,7 @@ class PlayerIdentityDirectory(val settings: IdentitySettings) {
         val explicit = runCatching { UUID.fromString(identifier) }.getOrNull()
             ?.takeIf { it.toString().equals(identifier, ignoreCase = true) }
         if (explicit != null) return IdentityResolution.Resolved(PlayerIdentity(settings.realm, explicit, sessions[explicit]?.canonicalName, "explicit-uuid"))
-        if (!playerNamePattern.matches(identifier)) return IdentityResolution.NotFound
+        if (!isPlayerName(identifier)) return IdentityResolution.NotFound
         val matches = sessions.values.filter { it.canonicalName.equals(identifier, ignoreCase = true) }
         return when (matches.size) {
             0 -> IdentityResolution.NotFound
@@ -75,13 +83,23 @@ class PlayerIdentityDirectory(val settings: IdentitySettings) {
         findRecorded: (String) -> List<PlayerIdentity>,
         findLegacy: (String) -> Set<UUID>,
         supersedesLegacyProfile: (UUID) -> Boolean,
+        findName: (UUID) -> String? = { null },
     ): IdentityResolution {
         val current = resolve(identifier)
-        if (current != IdentityResolution.NotFound || !playerNamePattern.matches(identifier)) return current
+        if (current is IdentityResolution.Resolved && current.identity.canonicalName == null) {
+            val identity = current.identity
+            val name = sessions[identity.uuid]?.canonicalName ?: pending[identity.uuid]?.canonicalName
+                ?: findName(identity.uuid)?.takeIf(::isPlayerName)
+            return IdentityResolution.Resolved(identity.copy(canonicalName = name))
+        }
+        if (current != IdentityResolution.NotFound || !isPlayerName(identifier)) return current
 
         val name = identifier.lowercase(Locale.ROOT)
         val unpersisted = pending.toMap()
-        val recorded = findRecorded(name).filter { it.uuid !in unpersisted }
+        // SQL collations may consider distinct prefixes equivalent.
+        val recorded = findRecorded(name).filter {
+            it.uuid !in unpersisted && it.canonicalName.equals(name, ignoreCase = true)
+        }
         val candidates = recorded + unpersisted.values.filter { it.canonicalName.equals(name, ignoreCase = true) }
         val result = when (candidates.size) {
             0 -> {

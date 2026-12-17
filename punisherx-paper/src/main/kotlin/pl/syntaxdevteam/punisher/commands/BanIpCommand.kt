@@ -1,5 +1,6 @@
 package pl.syntaxdevteam.punisher.commands
 
+import pl.syntaxdevteam.punisher.identity.actionTarget
 import pl.syntaxdevteam.punisher.identity.*
 import pl.syntaxdevteam.punisher.identity.resolvePlayerUuidOrNotify
 import io.papermc.paper.command.brigadier.BasicCommand
@@ -121,7 +122,7 @@ class BanIpCommand(private val plugin: PunisherX) : BasicCommand {
         }
 
         PunishmentCommandUtils.sendSenderMessages(plugin, stack, "banip", "ban", placeholders, silent = silent)
-        plugin.actionExecutor.executeAction("ip_banned", rawTarget, placeholders, silent = silent, mark = options.mark)
+        plugin.actionExecutor.executeAction("ip_banned", targetUUID?.let { actionTarget(rawTarget, it) } ?: rawTarget, placeholders, silent = silent, mark = options.mark)
         PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_BANIP, "banip", "ban", placeholders, silent = silent)
 
         if (isForce) plugin.logger.warning("Force by ${stack.sender.name} on $rawTarget")

@@ -1,5 +1,6 @@
 package pl.syntaxdevteam.punisher.commands
 
+import pl.syntaxdevteam.punisher.identity.actionTarget
 import pl.syntaxdevteam.punisher.identity.resolveIdentityOrNotify
 import io.papermc.paper.ban.BanListType
 import io.papermc.paper.command.brigadier.BasicCommand
@@ -75,7 +76,7 @@ class BanCommand(private var plugin: PunisherX) : BasicCommand {
 
                     PunishmentCommandUtils.sendKickMessage(plugin, targetPlayer, "ban", "kick_message", placeholders)
                     PunishmentCommandUtils.sendSenderMessages(plugin, stack, "ban", "ban", placeholders, silent = silent)
-                    plugin.actionExecutor.executeAction("banned", player, placeholders, silent = silent, mark = options.mark)
+                    plugin.actionExecutor.executeAction("banned", actionTarget(player, uuid), placeholders, silent = silent, mark = options.mark)
                     PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_BAN, "ban", "broadcast", placeholders, silent = silent)
                     if (isForce) {
                         plugin.logger.warning("Force-banned by ${stack.sender.name} on $player")

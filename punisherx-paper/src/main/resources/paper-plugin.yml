@@ -46,6 +46,12 @@ dependencies:
     EssentialsSpawn:
       load: BEFORE
       required: false
+    floodgate:
+      load: BEFORE
+      required: false
+    Geyser-Spigot:
+      load: BEFORE
+      required: false
     DiscordSRV:
       load: BEFORE
       required: false

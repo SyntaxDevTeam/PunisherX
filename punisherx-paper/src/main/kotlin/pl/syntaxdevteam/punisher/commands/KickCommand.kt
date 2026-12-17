@@ -1,5 +1,6 @@
 package pl.syntaxdevteam.punisher.commands
 
+import pl.syntaxdevteam.punisher.identity.actionTarget
 import pl.syntaxdevteam.punisher.identity.resolveIdentityOrNotify
 import io.papermc.paper.command.brigadier.BasicCommand
 import io.papermc.paper.command.brigadier.CommandSourceStack
@@ -72,7 +73,7 @@ class KickCommand(private val plugin: PunisherX) : BasicCommand {
                 )
                 PunishmentCommandUtils.sendKickMessage(plugin, target, "kick", "kick_message", placeholders)
                 PunishmentCommandUtils.sendSenderMessages(plugin, stack, "kick", "kick", placeholders, silent = silent)
-                plugin.actionExecutor.executeAction("kicked", target.name, placeholders, silent = silent, mark = options.mark)
+                plugin.actionExecutor.executeAction("kicked", actionTarget(target.name, target.uniqueId), placeholders, silent = silent, mark = options.mark)
             }
 
             val allPlaceholders = PunishmentCommandUtils.buildPlaceholders(
@@ -127,7 +128,7 @@ class KickCommand(private val plugin: PunisherX) : BasicCommand {
         )
         PunishmentCommandUtils.sendKickMessage(plugin, targetPlayer, "kick", "kick_message", placeholders)
         PunishmentCommandUtils.sendSenderMessages(plugin, stack, "kick", "kick", placeholders, silent = silent)
-        plugin.actionExecutor.executeAction("kicked", targetArg, placeholders, silent = silent, mark = options.mark)
+        plugin.actionExecutor.executeAction("kicked", actionTarget(targetArg, uuid), placeholders, silent = silent, mark = options.mark)
         PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_KICK, "kick", "broadcast", placeholders, silent = silent)
     }
 

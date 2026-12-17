@@ -2,6 +2,7 @@ package pl.syntaxdevteam.punisher.commands
 import pl.syntaxdevteam.punisher.identity.resolveIdentityOrNotify
 import pl.syntaxdevteam.punisher.compatibility.*
 
+import pl.syntaxdevteam.punisher.identity.actionTarget
 import org.bukkit.Bukkit
 import org.jetbrains.annotations.NotNull
 import pl.syntaxdevteam.punisher.PunisherX
@@ -62,7 +63,7 @@ class MuteCommand(private val plugin: PunisherX) : BasicCommand {
                         extra = mapOf("id" to punishmentId.toString())
                     )
                     PunishmentCommandUtils.sendSenderMessages(plugin, stack, "mute", "mute", placeholders, silent = silent)
-                    plugin.actionExecutor.executeAction("muted", player, placeholders, silent = silent, mark = options.mark)
+                    plugin.actionExecutor.executeAction("muted", actionTarget(player, identity.uuid), placeholders, silent = silent, mark = options.mark)
                     PunishmentCommandUtils.sendTargetMessages(plugin, targetPlayer, "mute", "mute_message", placeholders, silent = silent)
                     PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_MUTE, "mute", "broadcast", placeholders, silent = silent)
                 }

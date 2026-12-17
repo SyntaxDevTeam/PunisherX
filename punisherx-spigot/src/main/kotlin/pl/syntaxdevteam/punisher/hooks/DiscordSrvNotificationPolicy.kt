@@ -1,11 +1,11 @@
 package pl.syntaxdevteam.punisher.hooks
 
+import pl.syntaxdevteam.punisher.identity.isPlayerName
 import org.bukkit.configuration.ConfigurationSection
 
 internal object DiscordSrvNotificationPolicy {
     const val ROOT = "integration.discordsrv"
     private val supported = setOf("warn", "mute", "kick", "ban", "banip", "jail", "unwarn", "unmute", "unban", "unjail")
-    private val nickname = Regex("[A-Za-z0-9_]{1,16}")
     private val ipv4 = Regex("""(?<![0-9])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9])""")
     private val ipv6 = Regex("""(?i)(?<![0-9a-f:])(?:[0-9a-f]{0,4}:){2,}[0-9a-f:.%a-z0-9_-]*(?![0-9a-f:])""")
     private fun redact(value: String): String =
@@ -17,7 +17,7 @@ internal object DiscordSrvNotificationPolicy {
         if (silent || type !in supported || !config.getBoolean("$ROOT.enabled", true) ||
             !config.getBoolean("$ROOT.notifications.enabled", true) ||
             !config.getBoolean("$ROOT.notifications.punishments.$type", true)) return null
-        val player = values["player"]?.takeIf(nickname::matches) ?: localize("hidden-target", emptyMap())
+        val player = values["player"]?.takeIf(::isPlayerName) ?: localize("hidden-target", emptyMap())
         val lines = mutableListOf(localize(type, mapOf("player" to player)))
         if (!type.startsWith("un") && type != "kick")
             values["time"]?.takeIf { it.isNotBlank() }?.let { lines += localize("time", mapOf("time" to redact(it))) }

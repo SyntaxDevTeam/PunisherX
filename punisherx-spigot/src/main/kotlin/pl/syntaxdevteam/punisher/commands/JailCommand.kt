@@ -2,6 +2,7 @@ package pl.syntaxdevteam.punisher.commands
 import pl.syntaxdevteam.punisher.identity.resolveIdentityOrNotify
 import pl.syntaxdevteam.punisher.compatibility.*
 
+import pl.syntaxdevteam.punisher.identity.actionTarget
 import org.bukkit.Bukkit
 import org.jetbrains.annotations.NotNull
 import org.bukkit.GameMode
@@ -82,7 +83,7 @@ class JailCommand(private val plugin: PunisherX) : BasicCommand {
             PunishmentCommandUtils.sendTargetMessages(plugin, targetPlayer, "jail", "jail_message", placeholders, silent = silent)
             PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_JAIL, "jail", "broadcast", placeholders, silent = silent)
             PunishmentCommandUtils.sendSenderMessages(plugin, stack, "jail", "jail", placeholders, silent = silent)
-            plugin.actionExecutor.executeAction("jailed", playerName, placeholders, silent = silent, mark = options.mark)
+            plugin.actionExecutor.executeAction("jailed", actionTarget(playerName, uuid), placeholders, silent = silent, mark = options.mark)
         }
 
         if (targetPlayer != null) {

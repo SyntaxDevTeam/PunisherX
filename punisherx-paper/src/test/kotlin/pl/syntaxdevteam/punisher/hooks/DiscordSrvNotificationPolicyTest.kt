@@ -18,6 +18,7 @@ class DiscordSrvNotificationPolicyTest {
     }
 
     @Test fun `public messages hide operator and remove mentions and IPs`() {
+        assertTrue(".Steve" in assertNotNull(render(data = values + ("player" to ".Steve"))))
         val text = assertNotNull(render())
         assertTrue("Steve" in text && "10m" in text && "Spam" in text)
         assertFalse("Admin" in text || "@everyone" in text || "192.0.2.1" in text || "2001:db8::1" in text)
@@ -27,6 +28,7 @@ class DiscordSrvNotificationPolicyTest {
     @Test fun `reason and operator switches and removal formatting`() {
         config.set("integration.discordsrv.notifications.show-reason", false)
         config.set("integration.discordsrv.notifications.show-operator", true)
+        assertTrue(".Steve" in assertNotNull(render(data = values + ("player" to ".Steve"))))
         val text = assertNotNull(render())
         assertFalse("Spam" in text)
         assertTrue("Admin" in text)

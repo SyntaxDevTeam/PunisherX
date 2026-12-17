@@ -23,12 +23,12 @@ internal object PunisherDatabaseSchema {
             if (database.dialect.type == DatabaseType.MYSQL) {
                 database.execute("""CREATE TABLE IF NOT EXISTS $table (
                     id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(64), uuid VARCHAR(36),
-                    reason VARCHAR(255) CHARACTER SET utf8mb4, operator VARCHAR(16), punishmentType VARCHAR(16),
+                    reason VARCHAR(255) CHARACTER SET utf8mb4, operator VARCHAR(64), punishmentType VARCHAR(16),
                     start BIGINT, endTime BIGINT, server VARCHAR(64) DEFAULT 'network'
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""".trimIndent())
             } else database.createTable(table, ifNotExists = true) {
                 id(); varchar("name", 64); varchar("uuid", 36); varchar("reason", 255)
-                varchar("operator", 16); varchar(c("punishmentType"), 16)
+                varchar("operator", 64); varchar(c("punishmentType"), 16)
                 bigInt("start"); bigInt(c("endTime")); varchar("server", 64).default("network")
             }
         }
@@ -93,7 +93,7 @@ internal object PunisherDatabaseSchema {
         }
         database.createTable("player_identities", ifNotExists = true) {
             varchar("realm_id", 64).notNull(); varchar("player_uuid", 36).notNull()
-            varchar("canonical_name", 16).notNull(); varchar("normalized_name", 16).notNull()
+            varchar("canonical_name", 64).notNull(); varchar("normalized_name", 64).notNull()
             varchar("authority", 24).notNull(); bigInt("last_confirmed_at").notNull(); bigInt("version").notNull()
             primaryKey("realm_id", "player_uuid")
         }
@@ -109,20 +109,24 @@ internal object PunisherDatabaseSchema {
         }
     }
 
-    /** Explicit UUID command targets are 36 characters, larger than the old nickname column. */
+    /** Keep room for UUID targets and prefixed player and staff names in existing databases. */
     private fun ensureTargetNameCapacity(database: Database) {
         if (database.dialect.type == DatabaseType.SQLITE) return
-        for (table in listOf("punishments", "punishmenthistory")) {
+        val columns = listOf("punishments" to "name", "punishmenthistory" to "name",
+            "punishments" to "operator", "punishmenthistory" to "operator",
+            "player_identities" to "canonical_name", "player_identities" to "normalized_name")
+        for ((table, column) in columns) {
+            val required = if (table == "player_identities") " NOT NULL" else ""
             val size = database.withConnection { connection ->
-                connection.metaData.getColumns(connection.catalog, connection.schema, table, "name").use { rows ->
+                connection.metaData.getColumns(connection.catalog, connection.schema, table, column).use { rows ->
                     if (rows.next()) rows.getInt("COLUMN_SIZE") else 0
                 }
             }
             if (size in 1..63) {
                 val sql = when (database.dialect.type) {
-                    DatabaseType.POSTGRESQL -> "ALTER TABLE $table ALTER COLUMN name TYPE VARCHAR(64)"
-                    DatabaseType.SQL_SERVER -> "ALTER TABLE $table ALTER COLUMN name VARCHAR(64)"
-                    else -> "ALTER TABLE $table MODIFY COLUMN name VARCHAR(64)"
+                    DatabaseType.POSTGRESQL -> "ALTER TABLE $table ALTER COLUMN $column TYPE VARCHAR(64)"
+                    DatabaseType.SQL_SERVER -> "ALTER TABLE $table ALTER COLUMN $column VARCHAR(64)$required"
+                    else -> "ALTER TABLE $table MODIFY COLUMN $column VARCHAR(64)$required"
                 }
                 database.execute(sql)
             }

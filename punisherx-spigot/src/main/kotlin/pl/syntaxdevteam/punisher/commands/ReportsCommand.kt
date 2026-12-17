@@ -42,7 +42,7 @@ class ReportsCommand(private val plugin: PunisherX) : BasicCommand {
                         message(sender, "admin-usage")
                         return
                     }
-                    if (args.firstOrNull().equals("book", true) || useBooks()) {
+                    if (args.firstOrNull().equals("book", true) || useBooks(sender)) {
                         ReportBookService(plugin).openInbox(sender, page)
                     } else ReportInboxGUI(plugin).open(sender, page)
                 }
@@ -54,7 +54,7 @@ class ReportsCommand(private val plugin: PunisherX) : BasicCommand {
                         return
                     }
                     val closed = args.firstOrNull()?.equals("history", true) == true
-                    if (sender is Player && useBooks()) {
+                    if (sender is Player && useBooks(sender)) {
                         ReportBookService(plugin).openInbox(sender, page, closed)
                         return
                     }
@@ -92,7 +92,7 @@ class ReportsCommand(private val plugin: PunisherX) : BasicCommand {
                         return
                     }
                     if (action == "view") {
-                        if (sender is Player && useBooks()) {
+                        if (sender is Player && useBooks(sender)) {
                             ReportBookService(plugin).openDetails(sender, id)
                             return
                         }
@@ -131,7 +131,7 @@ class ReportsCommand(private val plugin: PunisherX) : BasicCommand {
         return actions.filter { it.startsWith(args.firstOrNull().orEmpty(), true) }
     }
 
-    private fun useBooks() = plugin.config.getString("reports.admin-interface", "AUTO").equals("BOOK", true)
+    private fun useBooks(sender: Player) = !plugin.isBedrock(sender) && plugin.config.getString("reports.admin-interface", "AUTO").equals("BOOK", true)
 
     private fun name(uuid: UUID): String = Bukkit.getOfflinePlayer(uuid).name ?: uuid.toString()
 }

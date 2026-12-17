@@ -1,5 +1,6 @@
 package pl.syntaxdevteam.punisher.hooks
 
+import pl.syntaxdevteam.punisher.identity.isPlayerName
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import pl.syntaxdevteam.punisher.PunisherX
@@ -329,6 +330,8 @@ class DiscordWebhook(plugin: PunisherX) {
         if (uuidRegex.matches(trimmed) || nameRegex.matches(trimmed)) {
             return resolveAvatarUrlWithFallback(trimmed)
         }
+        // Unsupported skin identifiers must not be sent as malformed Base64 images.
+        if (isPlayerName(trimmed)) return null
         val normalized = trimmed.replace("\n", "").replace("\r", "")
         return if (normalized.startsWith("data:")) {
             normalized

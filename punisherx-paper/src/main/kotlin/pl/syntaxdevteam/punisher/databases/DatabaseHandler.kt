@@ -157,6 +157,9 @@ class DatabaseHandler(private val plugin: PunisherX) {
         db.withConnection { IdentityRegistryStore.record(it, identity, observedAt) }
     }
 
+    internal fun findObservedName(realm: String, uuid: UUID): String? =
+        db.withConnection { IdentityRegistryStore.findName(it, realm, uuid) }
+
     internal fun findObservedPlayers(realm: String, normalizedName: String): List<PlayerIdentity> {
         check(isReady()) { "Database is not ready" }
         return db.withConnection { IdentityRegistryStore.findByName(it, realm, normalizedName) }
