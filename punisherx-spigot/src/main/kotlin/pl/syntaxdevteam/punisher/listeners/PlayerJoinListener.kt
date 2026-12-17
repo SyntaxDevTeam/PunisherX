@@ -22,6 +22,7 @@ class PlayerJoinListener(
     fun onPlayerQuit(event: PlayerQuitEvent) {
         val player = event.player
         plugin.playerIdentities.left(player.uniqueId)
+        plugin.bedrock.sessions.close(player.uniqueId)
         IpVisibility.rememberPreference(plugin, player)
         plugin.databaseHandler.updateJailClock(player.uniqueId.toString(), pause = true)
         plugin.localPlayerSkins.capture(player)

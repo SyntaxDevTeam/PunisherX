@@ -271,6 +271,13 @@ integration:
       enabled: true
     geyser:
       enabled: true
+    forms:
+      enabled: true
+      panel: true
+      punishments: true
+      reports: true
+      history: true
+      notes: true
   discordsrv:
     enabled: true
     block-muted-chat: true

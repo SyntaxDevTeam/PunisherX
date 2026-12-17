@@ -1,5 +1,7 @@
 package pl.syntaxdevteam.punisher.commands
 
+import pl.syntaxdevteam.punisher.compatibility.bedrock.BedrockMenus
+
 import pl.syntaxdevteam.punisher.identity.resolvePlayerUuidOrNotify
 import pl.syntaxdevteam.punisher.compatibility.*
 
@@ -31,7 +33,10 @@ class NoteCommand(private val plugin: PunisherX) : BasicCommand {
     private fun denied(sender: CommandSender) =
         sender.sendMessage(plugin.messageHandler.stringMessageToComponent("error", "no_permission"))
 
-    override fun execute(stack: CommandSourceStack, args: Array<String>) {
+    override fun execute(stack: CommandSourceStack, args: Array<String>) =
+        execute(stack, args, true)
+
+    private fun execute(stack: CommandSourceStack, args: Array<String>, forms: Boolean) {
         val sender = stack.sender
         val action = args.firstOrNull()?.lowercase(Locale.ROOT)
         if (action == "add" || action == "remove") {
@@ -46,6 +51,7 @@ class NoteCommand(private val plugin: PunisherX) : BasicCommand {
         try {
             when (action) {
                 "add" -> {
+                    if (forms && args.size == 2 && BedrockMenus.open(plugin, stack, "notes", { execute(stack, args, false) }) { addNote(uuid) }) return
                     if (args.size < 3) { message(sender, "usage"); return }
                     val content = args.drop(2).joinToString(" ").trim()
                     if (content.length !in 3..500 || content.any { Character.isISOControl(it) }) {
@@ -62,6 +68,7 @@ class NoteCommand(private val plugin: PunisherX) : BasicCommand {
                     if (page == null || page !in 1..(Int.MAX_VALUE / pageSize)) {
                         message(sender, "invalid-page"); return
                     }
+                    if (forms && BedrockMenus.open(plugin, stack, "notes", { execute(stack, args, false) }) { notes(uuid, page) }) return
                     val notes = plugin.databaseHandler.getStaffNotes(uuid, pageSize + 1, (page - 1) * pageSize)
                     message(sender, "list-title", mapOf("player" to name, "page" to page.toString()))
                     if (notes.isEmpty()) { message(sender, "empty"); return }

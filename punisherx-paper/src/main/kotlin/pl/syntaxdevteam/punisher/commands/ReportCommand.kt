@@ -1,5 +1,7 @@
 package pl.syntaxdevteam.punisher.commands
 
+import pl.syntaxdevteam.punisher.compatibility.bedrock.BedrockMenus
+
 import pl.syntaxdevteam.punisher.identity.resolvePlayerUuidOrNotify
 import io.papermc.paper.command.brigadier.BasicCommand
 import io.papermc.paper.command.brigadier.CommandSourceStack
@@ -16,7 +18,10 @@ import pl.syntaxdevteam.punisher.books.ReportBookService
 
 class ReportCommand(private val plugin: PunisherX) : BasicCommand {
 
-    override fun execute(stack: CommandSourceStack, args: Array<String>) {
+    override fun execute(stack: CommandSourceStack, args: Array<String>) =
+        execute(stack, args, true)
+
+    private fun execute(stack: CommandSourceStack, args: Array<String>, forms: Boolean) {
         val sender = stack.sender
         val mH = plugin.messageHandler
 
@@ -59,6 +64,7 @@ class ReportCommand(private val plugin: PunisherX) : BasicCommand {
             return
         }
 
+        if (forms && BedrockMenus.open(plugin, stack, "reports", { execute(stack, args, false) }) { report(target?.uniqueId) }) return
         val bedrock = plugin.isBedrock(sender)
         if (!bedrock && plugin.config.getString("reports.player-interface", "AUTO").equals("BOOK", true)) {
             ReportBookService(plugin).openReport(sender, target)

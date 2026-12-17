@@ -277,7 +277,8 @@ class PunisherX : JavaPlugin(), Listener {
         initializePlugin()
     }
 
-    @Volatile private var bedrock = BedrockIntegration()
+    @Volatile internal var bedrock = BedrockIntegration()
+        private set
 
     internal fun isBedrock(player: org.bukkit.entity.Player): Boolean = bedrock.isBedrock(player.uniqueId)
 

@@ -1,4 +1,6 @@
 package pl.syntaxdevteam.punisher.commands
+
+import pl.syntaxdevteam.punisher.compatibility.bedrock.BedrockMenus
 import pl.syntaxdevteam.punisher.identity.resolvePlayerUuidOrNotify
 import pl.syntaxdevteam.punisher.compatibility.*
 
@@ -15,7 +17,10 @@ class HistoryCommand(private val plugin: PunisherX, private val playerIPManager:
 
     private val dateFormat = SimpleDateFormat("yy-MM-dd HH:mm:ss")
 
-    override fun execute(@NotNull stack: CommandSourceStack, @NotNull args: Array<String>) {
+    override fun execute(@NotNull stack: CommandSourceStack, @NotNull args: Array<String>) =
+        execute(stack, args, true)
+
+    private fun execute(stack: CommandSourceStack, args: Array<String>, forms: Boolean) {
 
         if (args.isEmpty()) {
             stack.sender.sendMessage(plugin.messageHandler.stringMessageToComponent("history", "usage"))
@@ -30,6 +35,7 @@ class HistoryCommand(private val plugin: PunisherX, private val playerIPManager:
             val offset = (page - 1) * limit
 
             val uuid = (plugin.resolvePlayerUuidOrNotify(player, stack.sender) ?: return)
+            if (forms && BedrockMenus.open(plugin, stack, "history", { execute(stack, args, false) }) { history(uuid, page) }) return
             val targetPlayer = when (Bukkit.getPlayer(uuid)?.name) {
                 null -> Bukkit.getOfflinePlayer(uuid).name
                 else -> Bukkit.getPlayer(uuid)?.name

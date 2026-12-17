@@ -1,5 +1,7 @@
 package pl.syntaxdevteam.punisher.commands
 
+import pl.syntaxdevteam.punisher.compatibility.bedrock.BedrockMenus
+
 import pl.syntaxdevteam.punisher.compatibility.*
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
@@ -23,7 +25,20 @@ class ReportsCommand(private val plugin: PunisherX) : BasicCommand {
     private fun message(sender: CommandSender, key: String, values: Map<String, String> = emptyMap()) =
         sender.sendMessage(plugin.messageHandler.stringMessageToComponent("reports", key, values))
 
-    override fun execute(stack: CommandSourceStack, args: Array<String>) = execute(stack.sender, args)
+    override fun execute(stack: CommandSourceStack, args: Array<String>) {
+        val sender = stack.sender
+        if (sender is Player && canRead(sender) && plugin.databaseHandler.isReady() && args.size <= 2) {
+            val verb = args.firstOrNull()?.lowercase() ?: "gui"
+            val page = if (args.size == 2) args[1].toIntOrNull() else 1
+            if (page != null && page > 0 && (verb in listOf("gui", "list", "history") ||
+                    (verb == "view" && args.size == 2))) {
+                if (BedrockMenus.open(plugin, stack, "reports", { execute(sender, args) }) {
+                    if (verb == "view") details(page) else reports(page, verb == "history")
+                }) return
+            }
+        }
+        execute(sender, args)
+    }
 
     fun execute(sender: CommandSender, args: Array<String>) {
         if (!canRead(sender)) {
