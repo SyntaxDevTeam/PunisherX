@@ -26,7 +26,8 @@ class VersionChecker(private val plugin: PunisherX) {
             SemanticVersion(26, 1, 2),
             SemanticVersion(26,2,0),
             SemanticVersion(26,3,0),
-            SemanticVersion(26,4,0)
+            SemanticVersion(26,4,0),
+            SemanticVersion(26,4,1)
         )
 
         fun isVersionSupported(version: String): Boolean =

@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 UA = 'SyntaxLab/1.0 (https://syntaxdevteam.pl)'
 
 # BuildData commit -> actual Minecraft version, verified from official BuildTools
-# VersionInfo and produced JARs in CI run 46957079676. Some version endpoints
+# VersionInfo and produced JARs in CI runs 46957079676 and 50146113781. Some version endpoints
 # are aliases for a later patch. Never claim an alias was independently tested.
 # Pin the evidence to immutable refs, not version names: a new revision is tested.
 SPIGOT_BUILD_DATA_VERSIONS = {
@@ -27,6 +27,7 @@ SPIGOT_BUILD_DATA_VERSIONS = {
     '851ec26f86db9951c78dd8868e0b474c2290ecd2': '1.21.8',
     '6cf716da198f9d94f9c36e36d9be6417c5c24824': '1.21.10',
     '1766f29a5430bb246f77e2fe24debb93a26a587d': '26.1.2',
+    'adc604b920c24b9412cc357c3b54c1f8dbd80a79': '26.4.1',
 }
 
 def sha256(path):

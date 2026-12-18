@@ -69,8 +69,9 @@ class ContractTests(unittest.TestCase):
             (root/'gradle/libs.versions.toml').write_text('[versions]\n')
             (root/'dist').mkdir()
             aliases = {'1.21':'1.21.1','1.21.2':'1.21.3','1.21.7':'1.21.8',
-                       '1.21.9':'1.21.10','26.1':'26.1.2','26.1.1':'26.1.2'}
+                       '1.21.9':'1.21.10','26.1':'26.1.2','26.1.1':'26.1.2','26.4':'26.4.1'}
             refs = {version: ref for ref, version in pipeline.SPIGOT_BUILD_DATA_VERSIONS.items()}
+            refs['26.4.1'] = 'adc604b920c24b9412cc357c3b54c1f8dbd80a79'
             targets = list(aliases) + list(dict.fromkeys(aliases.values()))
             p={'id':'spigot','channel':'snapshot','platform':'spigot','game_versions':targets,'folia':False}
             def revision(url):
