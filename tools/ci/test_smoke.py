@@ -87,7 +87,7 @@ class RuntimeFixtureTests(unittest.TestCase):
             candidate=root/'plugin.jar'; candidate.write_bytes(b'candidate')
             run=root/'runtime'; run.mkdir()
             p={'id':'velocity','filename':'plugin.jar','plugin':'LoginCoreX','project':'logincorex'}
-            with patch.object(smoke,'ROOT',root), patch.object(smoke,'check_artifact',return_value=candidate):
+            with patch.object(smoke,'output_root',return_value=root), patch.object(smoke,'check_artifact',return_value=candidate):
                 smoke.configure(run,p,'velocity')
             config=tomllib.loads((run/'velocity.toml').read_text())
             for name in ('lobby','factions','minigames'):
@@ -102,7 +102,7 @@ class RuntimeFixtureTests(unittest.TestCase):
                 candidate=root/'plugin.jar'; candidate.write_bytes(b'candidate')
                 run=root/'runtime'; run.mkdir()
                 p={'id':'paper','filename':'plugin.jar','plugin':name,'project':name.lower()}
-                with patch.object(smoke,'ROOT',root), patch.object(smoke,'check_artifact',return_value=candidate):
+                with patch.object(smoke,'output_root',return_value=root), patch.object(smoke,'check_artifact',return_value=candidate):
                     smoke.configure(run,p,'paper')
                 self.assertIn('online-mode='+('false' if name=='LoginCoreX' else 'true'),(run/'server.properties').read_text())
                 self.assertIn('server-ip=127.0.0.1',(run/'server.properties').read_text())

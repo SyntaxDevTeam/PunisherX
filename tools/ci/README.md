@@ -24,6 +24,23 @@ This is the first SyntaxLab lifecycle/compatibility gate. It complements, rather
 
 Runtime failures, unavailable distributions, missing probes, timeouts, classloader errors and unclean shutdowns block publication. Logs and JSON reports are uploaded even on failure. Local tests: `python3 -m unittest discover -s tools/ci -p 'test_*.py' -v`.
 
+## Local verification before pushing
+
+Use Python 3.11 or newer. The script discovers installed JDKs from `JAVA_HOME`, `PATH`, `/usr/lib/jvm` and IntelliJ's `~/.jdks`. It selects JDK 25 for Gradle and Minecraft 26+, and JDK 21 for older server tests. Set `JAVA_HOME_25_X64` or `JAVA_HOME_21_X64` to select a specific installation. The port 25565 on localhost must be free for the server tests.
+
+```bash
+# Build and test both distributions, stage the tested JARs and plan the live matrix.
+python3 tools/ci/local.py
+
+# Also test startup, shutdown and restart on selected servers.
+python3 tools/ci/local.py --runtime paper 26.4.1 --runtime spigot 26.4.1
+
+# Run the full snapshot matrix sequentially.
+python3 tools/ci/local.py --all
+```
+
+The command uses the GitHub workflow's Gradle tasks, matrix planner and runtime probe. It reads the current working tree and prints a fresh temporary directory for the candidate JARs, coverage report and runtime logs. It requires internet access to resolve dependencies and query official servers. Publishing and the separate MessageHandler source-integration workflow run on GitHub.
+
 ## Permission catalog
 
 A product may set `permission_catalog` in `products.json` (the file written by the Gradle task `generatePermissionCatalog`, plugin `pl.syntaxdevteam.permission-catalog`). `stage` copies it from the tested build into the product's `dist` directory, requires schema 1 or 2 and the same `version` as the JAR, and records its SHA-256; only one product per portal project may carry a catalog. `publish` sends it after the JAR to `/api/v2/builds/ci/{project}/permissions` with the same token, after rechecking the hash. The catalog feeds the role generator on SyntaxDevTeam.pl. PunisherX: `docs/permission-catalog.md`.

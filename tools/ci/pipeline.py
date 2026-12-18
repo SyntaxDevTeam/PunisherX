@@ -17,6 +17,9 @@ from datetime import datetime, timezone
 ROOT = Path(__file__).resolve().parents[2]
 UA = 'SyntaxLab/1.0 (https://syntaxdevteam.pl)'
 
+def output_root():
+    return Path(os.environ.get('SYNTAXLAB_OUTPUT_ROOT', ROOT))
+
 def sha256(path):
     with Path(path).open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -80,7 +83,7 @@ def gradle(*args):
     return subprocess.check_output(['bash', './gradlew', *args, '--console=plain', '--no-daemon'], cwd=ROOT, text=True)
 
 def stage():
-    dist = ROOT / 'dist'
+    dist = output_root() / 'dist'
     if dist.exists(): shutil.rmtree(dist)
     dist.mkdir()
     records = []
@@ -162,16 +165,16 @@ def check_catalog_owners(records):
             owners[p['project']] = p['id']
 
 def check_catalog(p):
-    catalog = ROOT / 'dist' / p['id'] / p['catalog_file']
+    catalog = output_root() / 'dist' / p['id'] / p['catalog_file']
     if sha256(catalog) != p['catalog_sha256']:
         raise ValueError(f'Permission catalog changed after build: {catalog}')
     return catalog
 
 def manifest():
-    return json.loads((ROOT / 'dist/manifest.json').read_text())
+    return json.loads((output_root() / 'dist/manifest.json').read_text())
 
 def check_artifact(p):
-    artifact = ROOT / 'dist' / p['id'] / p['filename']
+    artifact = output_root() / 'dist' / p['id'] / p['filename']
     if sha256(artifact) != p['sha256'] or artifact.stat().st_size != p['size']:
         raise ValueError(f'Candidate changed after build: {artifact}')
     return artifact
@@ -229,8 +232,9 @@ def plan():
                 matrix.append({'product':p['id'], 'platform':'folia', 'version':version})
     output = {'include':matrix, 'unavailable':unavailable}
     if len(matrix) > 256: raise ValueError('GitHub matrix limit exceeded')
-    (ROOT / 'dist/manifest.json').write_text(json.dumps(records, indent=2) + '\n')
-    (ROOT / 'dist/coverage.json').write_text(json.dumps(output, indent=2) + '\n')
+    dist = output_root() / 'dist'
+    (dist / 'manifest.json').write_text(json.dumps(records, indent=2) + '\n')
+    (dist / 'coverage.json').write_text(json.dumps(output, indent=2) + '\n')
     with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
         out.write('matrix=' + json.dumps({'include':matrix}, separators=(',', ':')) + '\n')
         out.write('has_snapshot=' + str(bool(matrix)).lower() + '\n')
@@ -279,8 +283,9 @@ def release():
         subprocess.run(['gh','release','create',tag,'--repo',repo,'--target',os.environ['GITHUB_SHA'],
             '--prerelease','--latest=false','--generate-notes','--title',f'SNAPSHOT build {os.environ["GITHUB_RUN_NUMBER"]}'], check=True)
     files = [str(check_artifact(p)) for p in records]
-    files += [str(ROOT/'dist/manifest.json'), str(ROOT/'dist/coverage.json')]
-    checksums = ROOT / 'dist/SHA256SUMS'
+    dist = output_root() / 'dist'
+    files += [str(dist / 'manifest.json'), str(dist / 'coverage.json')]
+    checksums = dist / 'SHA256SUMS'
     checksums.write_text(''.join(f'{p["sha256"]}  {p["filename"]}\n' for p in records))
     subprocess.run(['gh','release','upload',tag,'--repo',repo,'--clobber',*files,str(checksums)], check=True)
 

@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import time
-from pipeline import ROOT, check_artifact, download, manifest, request_json, sha256
+from pipeline import check_artifact, download, manifest, output_root, request_json, sha256
 
 
 MAVEN_MIRROR_SETTINGS = """<settings>
@@ -56,7 +56,7 @@ def server_jar(platform, version, directory):
         build = directory / 'buildtools'
         build.mkdir()
         download('https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar', build / 'BuildTools.jar')
-        java_home = os.environ['JAVA_HOME_25_X64' if int(version.split('.')[0]) >= 26 else 'JAVA_HOME_21_X64']
+        java_home = os.environ[f'JAVA_HOME_{runtime_java(platform, version)}_X64']
         build_spigot(build, version, java_home, directory)
         built = build / f'spigot-{version}.jar'
         if not built.is_file():
@@ -85,7 +85,7 @@ def configure(directory, p, platform):
     plugins = directory / 'plugins'
     plugins.mkdir()
     shutil.copyfile(check_artifact(p), plugins / p['filename'])
-    shutil.copyfile(ROOT / 'dist' / p['id'] / 'probe.jar', plugins / 'SyntaxLab.jar')
+    shutil.copyfile(output_root() / 'dist' / p['id'] / 'probe.jar', plugins / 'SyntaxLab.jar')
     (directory / 'eula.txt').write_text('eula=true\n')
     if platform in ('paper', 'folia'):
         # The bundled profiler can crash before the probe runs (Paper 1.21.6).
@@ -189,7 +189,7 @@ def main():
     parser.add_argument('--version', required=True)
     args = parser.parse_args()
     p = next(p for p in manifest() if p['id'] == args.product)
-    directory = ROOT / 'runtime' / (args.product+'-'+args.platform+'-'+args.version)
+    directory = output_root() / 'runtime' / (args.product+'-'+args.platform+'-'+args.version)
     directory.mkdir(parents=True, exist_ok=False)
     report = {'product':p['id'], 'platform':args.platform, 'version':args.version, 'candidate_sha256':p['sha256'], 'status':'failed'}
     try:
