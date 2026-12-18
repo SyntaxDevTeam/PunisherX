@@ -17,19 +17,6 @@ from datetime import datetime, timezone
 ROOT = Path(__file__).resolve().parents[2]
 UA = 'SyntaxLab/1.0 (https://syntaxdevteam.pl)'
 
-# BuildData commit -> actual Minecraft version, verified from official BuildTools
-# VersionInfo and produced JARs in CI runs 46957079676 and 50146113781. Some version endpoints
-# are aliases for a later patch. Never claim an alias was independently tested.
-# Pin the evidence to immutable refs, not version names: a new revision is tested.
-SPIGOT_BUILD_DATA_VERSIONS = {
-    '533b02cd6ba8dbf8c8607250b02bf2d8c36421e8': '1.21.1',
-    '0c5ebabcb4ce41f69a7d2319b468b6faee434038': '1.21.3',
-    '851ec26f86db9951c78dd8868e0b474c2290ecd2': '1.21.8',
-    '6cf716da198f9d94f9c36e36d9be6417c5c24824': '1.21.10',
-    '1766f29a5430bb246f77e2fe24debb93a26a587d': '26.1.2',
-    'adc604b920c24b9412cc357c3b54c1f8dbd80a79': '26.4.1',
-}
-
 def sha256(path):
     with Path(path).open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -60,6 +47,20 @@ def versions(source):
 def request_json(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=60) as response:
         return json.load(response)
+
+def spigot_build_version(build_data):
+    if not isinstance(build_data, str) or not re.fullmatch(r'[0-9a-f]{40}', build_data):
+        raise ValueError(f'Invalid Spigot BuildData commit: {build_data!r}')
+    info = request_json(
+        'https://hub.spigotmc.org/stash/rest/api/1.0/projects/SPIGOT/repos/builddata/'
+        f'raw/info.json?at={build_data}')
+    actual = info.get('minecraftVersion') if isinstance(info, dict) else None
+    # BuildTools drops this suffix when naming its final server JAR.
+    if isinstance(actual, str):
+        actual = actual.removesuffix('_unobfuscated')
+    if not isinstance(actual, str) or not re.fullmatch(r'\d+\.\d+(?:\.\d+)?', actual):
+        raise ValueError(f'Invalid Minecraft version in Spigot BuildData {build_data}: {actual!r}')
+    return actual
 
 def download(url, path, checksum=None):
     if not url.startswith('https://'):
@@ -178,6 +179,7 @@ def check_artifact(p):
 def plan():
     matrix = []
     unavailable = []
+    spigot_versions_by_ref = {}
     records = manifest()
     catalog = tomllib.loads((ROOT / 'gradle/libs.versions.toml').read_text())['versions']
     for p in records:
@@ -189,17 +191,21 @@ def plan():
             for version in targets:
                 try:
                     revision = request_json(f'https://hub.spigotmc.org/versions/{version}.json')
-                    build_data = revision['refs']['BuildData']
-                    actual = SPIGOT_BUILD_DATA_VERSIONS.get(build_data, version)
-                    if actual != version:
-                        unavailable.append({'product':p['id'], 'platform':'spigot', 'version':version,
-                            'reason':f'Official BuildTools revision builds {actual}, not {version}',
-                            'actual_version':actual, 'build_data_ref':build_data})
-                        continue
-                    available.append(version)
                 except urllib.error.HTTPError as error:
                     if error.code != 404: raise
+                    error.close()
                     unavailable.append({'product':p['id'], 'platform':'spigot', 'version':version, 'reason':'No official BuildTools revision'})
+                    continue
+                build_data = revision['refs']['BuildData']
+                if build_data not in spigot_versions_by_ref:
+                    spigot_versions_by_ref[build_data] = spigot_build_version(build_data)
+                actual = spigot_versions_by_ref[build_data]
+                if actual != version:
+                    unavailable.append({'product':p['id'], 'platform':'spigot', 'version':version,
+                        'reason':f'Official BuildTools revision builds {actual}, not {version}',
+                        'actual_version':actual, 'build_data_ref':build_data})
+                    continue
+                available.append(version)
             if not available: raise ValueError(f'No Spigot revisions for {p["id"]}')
             p['declared_game_versions'] = p['game_versions']
             p['game_versions'] = targets = available

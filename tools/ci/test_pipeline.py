@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 import pipeline
 
 class ContractTests(unittest.TestCase):
@@ -70,20 +71,29 @@ class ContractTests(unittest.TestCase):
             (root/'dist').mkdir()
             aliases = {'1.21':'1.21.1','1.21.2':'1.21.3','1.21.7':'1.21.8',
                        '1.21.9':'1.21.10','26.1':'26.1.2','26.1.1':'26.1.2','26.4':'26.4.1'}
-            refs = {version: ref for ref, version in pipeline.SPIGOT_BUILD_DATA_VERSIONS.items()}
-            refs['26.4.1'] = 'adc604b920c24b9412cc357c3b54c1f8dbd80a79'
-            targets = list(aliases) + list(dict.fromkeys(aliases.values()))
+            exact = list(dict.fromkeys(aliases.values())) + ['1.21.11']
+            refs = {version: f'{index:040x}' for index, version in enumerate(exact)}
+            metadata = {ref: version for version, ref in refs.items()}
+            metadata[refs['1.21.11']] = '1.21.11_unobfuscated'
+            targets = list(aliases) + exact + ['99.9']
             p={'id':'spigot','channel':'snapshot','platform':'spigot','game_versions':targets,'folia':False}
             def revision(url):
+                if '/raw/info.json?at=' in url:
+                    return {'minecraftVersion': metadata[url.split('?at=')[1]]}
                 version = url.rsplit('/',1)[1].removesuffix('.json')
+                if version == '99.9':
+                    raise HTTPError(url, 404, 'Not Found', None, None)
                 return {'refs':{'BuildData':refs[aliases.get(version,version)]}}
-            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[p]), patch.object(pipeline,'check_artifact'), patch.object(pipeline,'request_json',side_effect=revision), patch.dict(os.environ,{'GITHUB_OUTPUT':str(root/'output')}):
+            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[p]), patch.object(pipeline,'check_artifact'), patch.object(pipeline,'request_json',side_effect=revision) as network, patch.dict(os.environ,{'GITHUB_OUTPUT':str(root/'output')}):
                 pipeline.plan()
                 coverage=json.loads((root/'dist/coverage.json').read_text())
                 self.assertEqual(p['declared_game_versions'],targets)
-                self.assertEqual(p['game_versions'],list(dict.fromkeys(aliases.values())))
-                self.assertEqual({row['version']:row['actual_version'] for row in coverage['unavailable']},aliases)
+                self.assertEqual(p['game_versions'],exact)
+                missing = coverage['unavailable'][-1]
+                self.assertEqual((missing['version'], missing['reason']), ('99.9', 'No official BuildTools revision'))
+                self.assertEqual({row['version']:row['actual_version'] for row in coverage['unavailable'][:-1]},aliases)
                 self.assertEqual([row['version'] for row in coverage['include']],p['game_versions'])
+                self.assertEqual(network.call_count, len(targets) + len(refs))
 
     def test_new_spigot_revision_is_not_excluded_by_old_alias_name(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -92,11 +102,24 @@ class ContractTests(unittest.TestCase):
             (root/'gradle/libs.versions.toml').write_text('[versions]\n')
             (root/'dist').mkdir()
             p={'id':'spigot','channel':'snapshot','platform':'spigot','game_versions':['1.21.7'],'folia':False}
-            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[p]), patch.object(pipeline,'check_artifact'), patch.object(pipeline,'request_json',return_value={'refs':{'BuildData':'a'*40}}), patch.dict(os.environ,{'GITHUB_OUTPUT':str(root/'output')}):
+            replies = [{'refs':{'BuildData':'a'*40}}, {'minecraftVersion':'1.21.7'}]
+            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[p]), patch.object(pipeline,'check_artifact'), patch.object(pipeline,'request_json',side_effect=replies), patch.dict(os.environ,{'GITHUB_OUTPUT':str(root/'output')}):
                 pipeline.plan()
                 coverage=json.loads((root/'dist/coverage.json').read_text())
                 self.assertEqual(p['game_versions'],['1.21.7'])
                 self.assertEqual(coverage['unavailable'],[])
+
+    def test_spigot_builddata_lookup_failure_blocks_planning(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root/'gradle').mkdir()
+            (root/'gradle/libs.versions.toml').write_text('[versions]\n')
+            p = {'id':'spigot','channel':'snapshot','platform':'spigot','game_versions':['1.21.7'],'folia':False}
+            replies = [{'refs':{'BuildData':'a'*40}}, HTTPError('', 404, 'Not Found', None, None)]
+            with patch.object(pipeline,'ROOT',root), patch.object(pipeline,'manifest',return_value=[p]), patch.object(pipeline,'check_artifact'), patch.object(pipeline,'request_json',side_effect=replies):
+                with self.assertRaises(HTTPError) as raised:
+                    pipeline.plan()
+                raised.exception.close()
     def test_missing_folia_coverage_blocks_snapshot(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
