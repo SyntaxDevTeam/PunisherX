@@ -26,6 +26,7 @@ Ta strona opisuje główne opcje możliwe do ustawienia w `config.yml`, sposób 
 
 ## Powiadomienia
 - `notifications.punishment_bar.enabled` — pokazuje action bar z odliczaniem dla aktywnych `jail`/`mute`.
+- `notifications.punishment_bar.show_mute` — ustaw na `false`, aby ukryć tylko czas wyciszenia (domyślnie `true`).
 - `notifications.punishment_bar.period_ticks` — częstotliwość odświeżania (20 ticków = 1 sekunda).
 
 ## Formatowanie placeholderów

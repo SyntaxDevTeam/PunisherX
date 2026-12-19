@@ -26,6 +26,7 @@ This page explains the main configurable options in `config.yml`, how to tune it
 
 ## Notifications
 - `notifications.punishment_bar.enabled` — show an action bar countdown for active `jail`/`mute`.
+- `notifications.punishment_bar.show_mute` — set to `false` to hide only the mute countdown (default `true`).
 - `notifications.punishment_bar.period_ticks` — refresh rate (20 ticks = 1 second).
 
 ## Placeholders formatting

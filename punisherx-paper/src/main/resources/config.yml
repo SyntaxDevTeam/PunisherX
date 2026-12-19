@@ -159,6 +159,8 @@ notifications:
   punishment_bar:
     # Enable the bottom-bar countdown for active jail or mute punishments.
     enabled: true
+    # Set to false to hide the mute countdown while keeping the jail countdown.
+    show_mute: true
     # How often (in ticks) the counter should update. 20 ticks = 1 second.
     period_ticks: 20
 

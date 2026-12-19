@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class PunishmentActionBarNotifier(private val plugin: PunisherX) {
 
+    private var showMute = true
     private var stopped = true
     private var asyncTask: BukkitTask? = null
     private val isRunning = AtomicBoolean(false)
@@ -23,6 +24,7 @@ class PunishmentActionBarNotifier(private val plugin: PunisherX) {
             return
         }
 
+        showMute = plugin.config.getBoolean("notifications.punishment_bar.show_mute", true)
         stopped = false
         val periodTicks = plugin.config.getLong("notifications.punishment_bar.period_ticks", DEFAULT_PERIOD_TICKS)
         asyncTask = plugin.server.scheduler.runTaskTimerAsynchronously(
@@ -58,8 +60,11 @@ class PunishmentActionBarNotifier(private val plugin: PunisherX) {
 
         runCatching {
             onlinePlayers.forEach { player ->
-                val punishments = plugin.enforcedPunishments(player.uniqueId, "MUTE")
-                    .filter { plugin.punishmentManager.isPunishmentActive(it) }
+                val punishments = if (showMute) {
+                    plugin.enforcedPunishments(player.uniqueId, "MUTE")
+                } else {
+                    plugin.enforcedPunishments(player.uniqueId, "JAIL")
+                }.filter { plugin.punishmentManager.isPunishmentActive(it) }
 
                 val actionBarMessage = buildActionBar(punishments, now) ?: return@forEach
                 sendActionBar(player, actionBarMessage)
@@ -84,7 +89,9 @@ class PunishmentActionBarNotifier(private val plugin: PunisherX) {
         val components = mutableListOf<Component>()
 
         getRemainingTimeComponent(punishments, "JAIL", "jail_remaining_time", now)?.let { components.add(it) }
-        getRemainingTimeComponent(punishments, "MUTE", "mute_remaining_time", now)?.let { components.add(it) }
+        if (showMute) {
+            getRemainingTimeComponent(punishments, "MUTE", "mute_remaining_time", now)?.let { components.add(it) }
+        }
 
         if (components.isEmpty()) {
             return null
