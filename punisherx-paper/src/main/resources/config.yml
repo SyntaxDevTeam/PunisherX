@@ -157,10 +157,11 @@ unjail:
 # Action bar countdown for active punishments.
 notifications:
   punishment_bar:
-    # Enable the bottom-bar countdown for active jail or mute punishments.
+    # Master switch for both countdowns.
     enabled: true
-    # Set to false to hide the mute countdown while keeping the jail countdown.
+    # Choose which countdowns to display on the action bar.
     show_mute: true
+    show_jail: true
     # How often (in ticks) the counter should update. 20 ticks = 1 second.
     period_ticks: 20
 

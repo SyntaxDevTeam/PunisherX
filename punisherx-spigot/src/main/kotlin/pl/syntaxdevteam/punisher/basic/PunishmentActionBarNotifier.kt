@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class PunishmentActionBarNotifier(private val plugin: PunisherX) {
 
     private var showMute = true
+    private var showJail = true
     private var stopped = true
     private var asyncTask: BukkitTask? = null
     private val isRunning = AtomicBoolean(false)
@@ -25,6 +26,9 @@ class PunishmentActionBarNotifier(private val plugin: PunisherX) {
         }
 
         showMute = plugin.config.getBoolean("notifications.punishment_bar.show_mute", true)
+        showJail = plugin.config.getBoolean("notifications.punishment_bar.show_jail", true)
+        if (!showMute && !showJail) return
+
         stopped = false
         val periodTicks = plugin.config.getLong("notifications.punishment_bar.period_ticks", DEFAULT_PERIOD_TICKS)
         asyncTask = plugin.server.scheduler.runTaskTimerAsynchronously(
@@ -88,7 +92,9 @@ class PunishmentActionBarNotifier(private val plugin: PunisherX) {
     private fun buildActionBar(punishments: List<PunishmentData>, now: Long): Component? {
         val components = mutableListOf<Component>()
 
-        getRemainingTimeComponent(punishments, "JAIL", "jail_remaining_time", now)?.let { components.add(it) }
+        if (showJail) {
+            getRemainingTimeComponent(punishments, "JAIL", "jail_remaining_time", now)?.let { components.add(it) }
+        }
         if (showMute) {
             getRemainingTimeComponent(punishments, "MUTE", "mute_remaining_time", now)?.let { components.add(it) }
         }
