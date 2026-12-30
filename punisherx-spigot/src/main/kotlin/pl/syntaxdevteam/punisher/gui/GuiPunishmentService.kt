@@ -7,6 +7,7 @@ import org.bukkit.OfflinePlayer
 import org.bukkit.entity.Player
 import pl.syntaxdevteam.punisher.PunisherX
 import pl.syntaxdevteam.punisher.basic.JailUtils
+import pl.syntaxdevteam.punisher.commands.PunishmentLog
 import pl.syntaxdevteam.punisher.compatibility.*
 import pl.syntaxdevteam.punisher.databases.PunishmentData
 import pl.syntaxdevteam.punisher.permissions.PermissionChecker
@@ -54,6 +55,7 @@ class GuiPunishmentService(private val plugin: PunisherX) {
                     val placeholders = mapOf("player" to name, "operator" to operator.name, "reason" to reason,
                         "time" to plugin.timeHandler.formatTime(time), "type" to type.uppercase(), "id" to id.toString(),
                         "warn_no" to warnCount.toString())
+                    PunishmentLog.issued(plugin, target.uniqueId, placeholders)
                     plugin.commandLoggerPlugin.logCommand(operator.name, type.uppercase(), name, reason)
                     plugin.messageHandler.getSmartMessage(type.lowercase(), type.lowercase(), placeholders).forEach(operator::sendMessage)
                     val actionKey = mapOf("BAN" to "banned", "JAIL" to "jailed", "MUTE" to "muted", "WARN" to "warned")[type.uppercase()] ?: type.lowercase()
@@ -142,6 +144,8 @@ class GuiPunishmentService(private val plugin: PunisherX) {
             plugin.schedulerAdapter.runForPlayer(operator, Runnable {
                 if (!success) operator.sendMessage(plugin.messageHandler.stringMessageToComponent("error", "db_error")) else {
                     ips.forEach { plugin.proxyBridgeMessenger.notifyIpBan(it, reason, -1) }
+                    PunishmentLog.issued(plugin, target.uniqueId, mapOf("player" to name, "operator" to operator.name,
+                        "reason" to reason, "time" to plugin.timeHandler.formatTime(null), "type" to "BANIP"))
                     operator.sendMessage(plugin.messageHandler.miniMessageFormat("<green>IP ban applied to $name.</green>"))
                     target.player?.let { victim -> plugin.schedulerAdapter.runForPlayer(victim, Runnable {
                         victim.kick(plugin.messageHandler.stringMessageToComponent("banip", "kick_message",

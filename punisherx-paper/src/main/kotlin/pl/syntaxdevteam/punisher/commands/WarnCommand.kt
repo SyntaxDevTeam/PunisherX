@@ -59,6 +59,7 @@ class WarnCommand(private val plugin: PunisherX) : BasicCommand {
                         )
                     )
 
+                    PunishmentLog.issued(plugin, uuid, placeholders, silent, options.mark)
                     PunishmentCommandUtils.sendSenderMessages(plugin, stack, "warn", "warn", placeholders, silent = silent)
                     PunishmentCommandUtils.sendTargetMessages(plugin, targetPlayer, "warn", "warn_message", placeholders, silent = silent)
                     PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_WARN, "warn", "broadcast", placeholders, silent = silent)

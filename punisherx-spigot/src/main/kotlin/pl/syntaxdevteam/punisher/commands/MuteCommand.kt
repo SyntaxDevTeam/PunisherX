@@ -62,6 +62,7 @@ class MuteCommand(private val plugin: PunisherX) : BasicCommand {
                         type = punishmentType,
                         extra = mapOf("id" to punishmentId.toString())
                     )
+                    PunishmentLog.issued(plugin, uuid, placeholders, silent, options.mark)
                     PunishmentCommandUtils.sendSenderMessages(plugin, stack, "mute", "mute", placeholders, silent = silent)
                     plugin.actionExecutor.executeAction("muted", actionTarget(player, identity.uuid), placeholders, silent = silent, mark = options.mark)
                     PunishmentCommandUtils.sendTargetMessages(plugin, targetPlayer, "mute", "mute_message", placeholders, silent = silent)

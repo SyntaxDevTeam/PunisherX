@@ -27,7 +27,7 @@ class UnWarnCommand(private val plugin: PunisherX) : BasicCommand {
                     val removed = plugin.databaseHandler.removePunishment(uuid, "WARN")
                     stack.sender.sendMessage(plugin.messageHandler.stringMessageToComponent("unwarn", if (silent) "silent_success" else "unwarn", mapOf("player" to player, "operator" to stack.sender.name)))
                     if (removed) DiscordSrvNotifications.publish(plugin, "unwarn", mapOf("player" to player, "operator" to stack.sender.name), silent)
-                    plugin.logger.info("Player $player ($uuid) has been unwarned")
+                    if (removed) PunishmentLog.reversed(plugin, player, uuid, "unwarned", stack.sender.name)
                 } else {
                     stack.sender.sendMessage(plugin.messageHandler.stringMessageToComponent("error", "player_not_found", mapOf("player" to player, "operator" to stack.sender.name)))
                 }

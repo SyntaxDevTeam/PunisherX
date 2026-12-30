@@ -6,6 +6,7 @@ The Velocity and BungeeCord bridges live in the separate [PunisherX-Proxy-Bridge
 
 ### New features
 
+* **Punishments in the server console.** The console and server log now show every punishment and every reversal, with the player, moderator, reason, duration and ID. This includes templates, menus, marks and commands issued with `--silent`.
 * **Private staff notes.** Moderators can add, read and remove notes about players with `/note` or from the player menu. Each note shows who wrote it and when.
 * **Punishment announcements in Discord.** DiscordSRV can announce punishments and selected reversals in a channel you choose. You can choose which punishments to announce and whether to show the reason or moderator name. Punishments issued with `--silent` stay quiet.
 * **More control over player IP addresses.** Hide IP addresses for selected players, hide them for everyone, or require explicit permission to view them. These settings are available in the configuration panel.

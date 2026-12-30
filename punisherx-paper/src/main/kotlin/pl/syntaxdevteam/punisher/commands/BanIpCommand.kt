@@ -121,6 +121,7 @@ class BanIpCommand(private val plugin: PunisherX) : BasicCommand {
             targetPlayer.kick(multilineComponent(lines))
         }
 
+        PunishmentLog.issued(plugin, targetUUID, placeholders, silent, options.mark)
         PunishmentCommandUtils.sendSenderMessages(plugin, stack, "banip", "ban", placeholders, silent = silent)
         plugin.actionExecutor.executeAction("ip_banned", targetUUID?.let { actionTarget(rawTarget, it) } ?: rawTarget, placeholders, silent = silent, mark = options.mark)
         PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_BANIP, "banip", "ban", placeholders, silent = silent)

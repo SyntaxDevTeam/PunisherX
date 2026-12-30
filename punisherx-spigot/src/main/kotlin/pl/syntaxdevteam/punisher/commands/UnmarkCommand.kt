@@ -31,7 +31,10 @@ class UnmarkCommand(private val plugin: PunisherX) : BasicCommand {
         }
         if (operation == "resume") {
             val success = plugin.databaseHandler.resumeMark(requireNotNull(mark))
-            if (success) plugin.commandLoggerPlugin.logCommand(stack.sender.name, "UNMARK_RESUME", "all", mark)
+            if (success) {
+                plugin.commandLoggerPlugin.logCommand(stack.sender.name, "UNMARK_RESUME", "all", mark)
+                PunishmentLog.write(plugin, "Mark $mark has been resumed by ${stack.sender.name}")
+            }
             reply(if (success) "resumed" else "db_error", mapOf("mark" to mark))
             return
         }
@@ -45,6 +48,9 @@ class UnmarkCommand(private val plugin: PunisherX) : BasicCommand {
         }
         plugin.commandLoggerPlugin.logCommand(stack.sender.name, if (control) "UNMARK_PAUSE" else "UNMARK",
             arguments[0], "${mark ?: "*"}: ${undone.size}")
+        PunishmentLog.write(plugin, (if (control) "Mark $mark has been paused by ${stack.sender.name}"
+            else "Marked punishments of ${arguments[0]} have been reversed by ${stack.sender.name} (mark: ${mark ?: "*"})") +
+            ", history entries reversed: ${undone.size}")
         reply(if (control) "pause_success" else if (options.silent) "silent_success" else "success",
             mapOf("player" to arguments[0], "mark" to (mark ?: "*"), "count" to undone.size.toString()))
     }

@@ -54,6 +54,7 @@ class UnjailCommand(private val plugin: PunisherX) : BasicCommand {
 
             val placeholders = mapOf("player" to playerName, "operator" to stack.sender.name)
             PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_UNJAIL, "unjail", "broadcast", placeholders, silent = silent, notifyDiscord = removed)
+            PunishmentLog.reversed(plugin, playerName, uuid, "released from jail", stack.sender.name)
             PunishmentCommandUtils.sendSenderMessages(plugin, stack, "unjail", "success", placeholders, silent = silent)
         }
 

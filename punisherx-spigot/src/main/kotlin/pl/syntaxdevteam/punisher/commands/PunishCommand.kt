@@ -223,6 +223,7 @@ class PunishCommand(private val plugin: PunisherX) : BasicCommand {
 
         val targetPlayer = Bukkit.getPlayer(uuid)
         PunishmentCommandUtils.sendKickMessage(plugin, targetPlayer, "ban", "kick_message", placeholders)
+        PunishmentLog.issued(plugin, uuid, placeholders, silent, options.mark, template.name)
         PunishmentCommandUtils.sendSenderMessages(plugin, stack, "ban", "ban", placeholders, silent = silent)
         plugin.actionExecutor.executeAction("banned", actionTarget(targetName, uuid), placeholders, silent = silent, mark = options.mark)
         PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_BAN, "ban", "broadcast", placeholders, silent = silent)
@@ -295,6 +296,7 @@ class PunishCommand(private val plugin: PunisherX) : BasicCommand {
 
         val targetPlayer = Bukkit.getPlayer(uuid)
         PunishmentCommandUtils.sendKickMessage(plugin, targetPlayer, "banip", "kick_message", placeholders)
+        PunishmentLog.issued(plugin, uuid, placeholders, silent, options.mark, template.name)
         PunishmentCommandUtils.sendSenderMessages(plugin, stack, "banip", "ban", placeholders, silent = silent)
         plugin.actionExecutor.executeAction("ip_banned", actionTarget(targetName, uuid), placeholders, silent = silent, mark = options.mark)
         PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_BANIP, "banip", "ban", placeholders, silent = silent)
@@ -333,6 +335,7 @@ class PunishCommand(private val plugin: PunisherX) : BasicCommand {
             extra = mapOf("id" to punishmentId.toString())
         )
 
+        PunishmentLog.issued(plugin, uuid, placeholders, silent, options.mark, template.name)
         PunishmentCommandUtils.sendSenderMessages(plugin, stack, "mute", "mute", placeholders, silent = silent)
         plugin.actionExecutor.executeAction("muted", actionTarget(targetName, uuid), placeholders, silent = silent, mark = options.mark)
         PunishmentCommandUtils.sendTargetMessages(plugin, Bukkit.getPlayer(uuid), "mute", "mute_message", placeholders, silent = silent)
@@ -376,6 +379,7 @@ class PunishCommand(private val plugin: PunisherX) : BasicCommand {
             )
         )
 
+        PunishmentLog.issued(plugin, uuid, placeholders, silent, options.mark, template.name)
         PunishmentCommandUtils.sendSenderMessages(plugin, stack, "warn", "warn", placeholders, silent = silent)
         PunishmentCommandUtils.sendTargetMessages(plugin, Bukkit.getPlayer(uuid), "warn", "warn_message", placeholders, silent = silent)
         PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_WARN, "warn", "broadcast", placeholders, silent = silent)
@@ -423,6 +427,7 @@ class PunishCommand(private val plugin: PunisherX) : BasicCommand {
 
         val targetPlayer = Bukkit.getPlayer(uuid)
         PunishmentCommandUtils.sendKickMessage(plugin, targetPlayer, "kick", "kick_message", placeholders)
+        PunishmentLog.issued(plugin, uuid, placeholders, silent, options.mark, template.name, targetPlayer != null)
         PunishmentCommandUtils.sendSenderMessages(plugin, stack, "kick", "kick", placeholders, silent = silent)
         plugin.actionExecutor.executeAction("kicked", actionTarget(targetName, uuid), placeholders, silent = silent, mark = options.mark)
         PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_KICK, "kick", "broadcast", placeholders, silent = silent)
@@ -490,6 +495,7 @@ class PunishCommand(private val plugin: PunisherX) : BasicCommand {
 
             PunishmentCommandUtils.sendTargetMessages(plugin, targetPlayer, "jail", "jail_message", placeholders, silent = silent)
             PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_JAIL, "jail", "broadcast", placeholders, silent = silent)
+            PunishmentLog.issued(plugin, uuid, placeholders, silent, options.mark, template.name)
             PunishmentCommandUtils.sendSenderMessages(plugin, stack, "jail", "jail", placeholders, silent = silent)
             plugin.actionExecutor.executeAction("jailed", actionTarget(targetName, uuid), placeholders, silent = silent, mark = options.mark)
         }

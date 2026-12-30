@@ -64,7 +64,7 @@ class UnBanCommand(private val plugin: PunisherX) : BasicCommand {
             if (punishment.type == "BAN") {
                 plugin.commandLoggerPlugin.logCommand(stack.sender.name, "UNBAN", playerName, "")
                 if (!plugin.databaseHandler.removePunishment(uuid, punishment.type, removeAll = false)) return@forEach
-                plugin.logger.info("Player $playerName ($uuid) has been unbanned")
+                PunishmentLog.reversed(plugin, playerName, uuid, "unbanned", stack.sender.name)
                 unbanned = true
             }
         }
@@ -93,7 +93,7 @@ class UnBanCommand(private val plugin: PunisherX) : BasicCommand {
             if (punishment.type == "BANIP") {
                 plugin.commandLoggerPlugin.logCommand(stack.sender.name, "UNBAN (IP)", ip, "")
                 if (!plugin.databaseHandler.removePunishment(ip, punishment.type)) return@forEach
-                plugin.logger.info("IP $ip has been unbanned")
+                PunishmentLog.reversed(plugin, ip, null, "unbanned", stack.sender.name)
                 unbanned = true
             }
         }

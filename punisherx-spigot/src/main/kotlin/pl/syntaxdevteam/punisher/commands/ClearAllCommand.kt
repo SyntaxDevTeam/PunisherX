@@ -34,7 +34,7 @@ class ClearAllCommand(private val plugin: PunisherX) : BasicCommand {
                         val getMessage = plugin.messageHandler.stringMessageToComponent("clear", "clear_message")
                         targetPlayer?.sendMessage(getMessage)
                     }
-                    plugin.logger.success("Player $player ($uuid) has been cleared of all punishments")
+                    PunishmentLog.reversed(plugin, player, uuid, "cleared of all punishments", stack.sender.name)
                 } else {
                     stack.sender.sendMessage(plugin.messageHandler.stringMessageToComponent("error", "player_not_found", mapOf("player" to player)))
                 }

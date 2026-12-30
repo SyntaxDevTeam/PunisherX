@@ -72,6 +72,7 @@ class KickCommand(private val plugin: PunisherX) : BasicCommand {
                     type = punishmentType
                 )
                 PunishmentCommandUtils.sendKickMessage(plugin, target, "kick", "kick_message", placeholders)
+                PunishmentLog.issued(plugin, uuid, placeholders, silent, options.mark)
                 PunishmentCommandUtils.sendSenderMessages(plugin, stack, "kick", "kick", placeholders, silent = silent)
                 plugin.actionExecutor.executeAction("kicked", actionTarget(target.name, target.uniqueId), placeholders, silent = silent, mark = options.mark)
             }
@@ -127,6 +128,7 @@ class KickCommand(private val plugin: PunisherX) : BasicCommand {
             type = punishmentType
         )
         PunishmentCommandUtils.sendKickMessage(plugin, targetPlayer, "kick", "kick_message", placeholders)
+        PunishmentLog.issued(plugin, uuid, placeholders, silent, options.mark, online = targetPlayer != null)
         PunishmentCommandUtils.sendSenderMessages(plugin, stack, "kick", "kick", placeholders, silent = silent)
         plugin.actionExecutor.executeAction("kicked", actionTarget(targetArg, uuid), placeholders, silent = silent, mark = options.mark)
         PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_KICK, "kick", "broadcast", placeholders, silent = silent)

@@ -29,6 +29,8 @@ class RemovalCommandSilentTest {
         whenever(plugin.databaseHandler).thenReturn(mock())
         whenever(plugin.databaseHandler.removePunishment(any(), any(), any())).thenReturn(true)
         whenever(plugin.logger).thenReturn(mock())
+        whenever(plugin.server).thenReturn(mock())
+        whenever(plugin.server.consoleSender).thenReturn(mock())
         whenever(plugin.messageHandler).thenReturn(mock())
         whenever(plugin.commandLoggerPlugin).thenReturn(mock())
         whenever(plugin.cache).thenReturn(mock())

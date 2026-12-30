@@ -84,6 +84,7 @@ class JailCommand(private val plugin: PunisherX) : BasicCommand {
 
             PunishmentCommandUtils.sendTargetMessages(plugin, targetPlayer, "jail", "jail_message", placeholders, silent = silent)
             PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_JAIL, "jail", "broadcast", placeholders, silent = silent)
+            PunishmentLog.issued(plugin, uuid, placeholders, silent, options.mark)
             PunishmentCommandUtils.sendSenderMessages(plugin, stack, "jail", "jail", placeholders, silent = silent)
             plugin.actionExecutor.executeAction("jailed", actionTarget(playerName, uuid), placeholders, silent = silent, mark = options.mark)
         }

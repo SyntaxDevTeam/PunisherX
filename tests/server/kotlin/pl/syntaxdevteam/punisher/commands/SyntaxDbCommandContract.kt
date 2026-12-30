@@ -50,6 +50,7 @@ abstract class SyntaxDbCommandContract : SyntaxDbTestFixture() {
         whenever(plugin.playerIPManager.getPlayerIPsByUUID(any())).thenReturn(listOf("192.0.2.1", "192.0.2.2"))
         whenever(plugin.resolvePlayerIdentity(any())).thenReturn(IdentityResolution.Resolved(PlayerIdentity("test", uuid, null, "explicit-uuid")))
         whenever(plugin.server.onlinePlayers).thenReturn(emptyList())
+        whenever(plugin.server.consoleSender).thenReturn(sender)
         whenever(plugin.punishTemplateManager).thenReturn(mock())
         config.set("jail.location.world", "world")
     }
@@ -250,6 +251,57 @@ abstract class SyntaxDbCommandContract : SyntaxDbTestFixture() {
         assertEquals(reason, handler.getPunishmentHistory(uuid.toString()).single().reason)
         execute("change-reason", "invalid", "Bad reason")
         verify(plugin.messageHandler).stringMessageToComponent(eq("change-reason"), eq("invalid_id"), any<Map<String, String>>())
+    }
+
+    private fun consoleLog(action: () -> Unit): List<String> {
+        clearInvocations(plugin.logger)
+        action()
+        val lines = argumentCaptor<String>()
+        verify(plugin.logger, atLeast(0)).info(lines.capture())
+        return lines.allValues
+    }
+
+    @Test fun `every punishment and reversal reaches the console even when silent`() {
+        val who = "Player Target ($uuid)"
+        val loggedReason = reason.replace('\n', ' ')
+        val removals = mapOf("warn" to ("unwarn" to "unwarned"), "mute" to ("unmute" to "unmuted"), "ban" to ("unban" to "unbanned"))
+        for ((command, participle) in mapOf("warn" to "warned", "mute" to "muted", "ban" to "banned", "banip" to "IP-banned", "jail" to "jailed")) {
+            val line = consoleLog { execute(command, "Target", "10m", reason, "--silent") }.single()
+            assertTrue(line.startsWith("$who has been $participle by Admin (time: "), line)
+            assertContains(line, "reason: $loggedReason, ID: "); assertContains(line, ", silent)")
+            val (undo, undone) = removals[command] ?: continue
+            assertEquals(listOf("$who has been $undone by Admin"), consoleLog { execute(undo, "Target", "--silent") })
+        }
+        assertEquals(listOf("$who has been kicked by Admin (reason: $loggedReason, player offline)"), consoleLog { execute("kick", "Target", reason) })
+        assertEquals(listOf("IP 192.0.2.1 has been unbanned by Admin"), consoleLog { execute("unban", "192.0.2.1") })
+        config.set("privacy.ip.enabled", false)
+        assertEquals(listOf("IP [hidden] has been unbanned by Admin"), consoleLog { execute("unban", "192.0.2.2") })
+        execute("warn", "Target", reason)
+        assertEquals(listOf("$who has been cleared of all punishments by Admin"), consoleLog { execute("clearall", "Target") })
+    }
+
+    @Test fun `templates marks and their reversals reach the console`() {
+        for (type in listOf("BAN", "BANIP", "MUTE", "WARN", "JAIL", "KICK")) {
+            template(type)
+            val line = consoleLog { execute("punish", "Target", "spam", "1", "--mark=grim.speed") }.single()
+            assertContains(line, "template: spam, mark: grim.speed")
+        }
+        assertEquals(listOf("Marked punishments of Target have been reversed by Admin (mark: grim.speed), history entries reversed: 7"),
+            consoleLog { execute("unmark", "Target", "grim.speed") })
+        assertEquals(listOf("Mark grim.speed has been paused by Admin, history entries reversed: 0"), consoleLog { execute("unmark", "pause", "grim.speed") })
+        assertEquals(emptyList(), consoleLog { execute("warn", "Target", "10m", reason, "--mark=grim.speed") })
+        assertEquals(listOf("Mark grim.speed has been resumed by Admin"), consoleLog { execute("unmark", "resume", "grim.speed") })
+        template("MUTE")
+        execute("punish", "Target", "spam", "1")
+        assertContains(consoleLog { execute("unpunish", "Target", "spam") }.single(), "has been unpunished by Admin (template: spam, history ID: ")
+    }
+
+    @Test fun `console lines keep reasons as plain text and rejected commands stay out of the log`() {
+        val line = consoleLog { execute("warn", "Target", "10m", "<red>a\u00a7cb\nc") }.single()
+        assertContains(line, "reason: \\<red>a cb c,")
+        assertTrue(consoleLog { execute("ban", uuid.toString(), "10m", reason) }.single().startsWith("Player $uuid has been banned by Admin"))
+        execute("unban", uuid.toString())
+        assertEquals(emptyList(), consoleLog { execute("unmute", "Target"); execute("unban", "Target"); execute("mute", "Target") })
     }
 
     @Test fun `commands with missing arguments leave all persistence tables unchanged`() {

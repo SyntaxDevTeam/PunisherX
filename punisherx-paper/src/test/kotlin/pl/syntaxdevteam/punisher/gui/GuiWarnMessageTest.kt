@@ -39,6 +39,7 @@ class GuiWarnMessageTest {
         whenever(plugin.messageHandler).thenReturn(mock())
         whenever(plugin.messageHandler.getSmartMessage(any(), any(), any())).thenReturn(listOf(Component.text("Warning")))
         whenever(plugin.commandLoggerPlugin).thenReturn(mock())
+        whenever(plugin.logger).thenReturn(mock())
         whenever(plugin.actionExecutor).thenReturn(mock())
         whenever(plugin.server).thenReturn(mock())
         whenever(plugin.server.onlinePlayers).thenReturn(listOf(operator, observer))

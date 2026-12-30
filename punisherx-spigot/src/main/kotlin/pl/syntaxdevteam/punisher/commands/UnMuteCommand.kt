@@ -34,7 +34,7 @@ class UnMuteCommand(private val plugin: PunisherX) : BasicCommand {
                     PunishmentCommandUtils.sendSenderMessages(plugin, stack, "unmute", "unmute", placeholders, silent = silent)
                     PunishmentCommandUtils.sendTargetMessages(plugin, Bukkit.getPlayer(UUID.fromString(uuid)), "unmute", "unmute_message", placeholders, silent = silent)
                     if (removed) DiscordSrvNotifications.publish(plugin, "unmute", placeholders, silent)
-                    plugin.logger.info("Player $player ($uuid) has been unmuted")
+                    if (removed) PunishmentLog.reversed(plugin, player, uuid, "unmuted", stack.sender.name)
                 } else {
                     stack.sender.sendMessage(plugin.messageHandler.stringMessageToComponent("error", "player_not_found", mapOf("player" to player, "operator" to stack.sender.name)))
                 }

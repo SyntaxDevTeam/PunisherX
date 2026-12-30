@@ -47,6 +47,7 @@ class UnpunishCommand(private val plugin: PunisherX) : BasicCommand {
             plugin.cache.removePunishment(uuid, notify = false, removeDatabase = false)
         }
         plugin.commandLoggerPlugin.logCommand(stack.sender.name, "UNPUNISH", targetName, "${template.name}: history #${undone.first().id}")
+        PunishmentLog.reversed(plugin, targetName, uuid, "unpunished", stack.sender.name, "template: ${template.name}, history ID: ${undone.first().id}")
         stack.sender.sendMessage(plugin.messageHandler.stringMessageToComponent("unpunish", if (silent) "silent_success" else "success", placeholders + ("id" to undone.first().id.toString())))
     }
 

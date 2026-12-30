@@ -32,6 +32,7 @@ class UnpunishCommandTest {
         whenever(plugin.punishTemplateManager.getTemplate("Chat spam")).thenReturn(template)
         whenever(plugin.databaseHandler).thenReturn(mock())
         whenever(plugin.commandLoggerPlugin).thenReturn(mock())
+        whenever(plugin.logger).thenReturn(mock())
         whenever(plugin.resolvePlayerIdentity("Target")).thenReturn(IdentityResolution.Resolved(PlayerIdentity("test", uuid, null, "explicit-uuid")))
     }
 

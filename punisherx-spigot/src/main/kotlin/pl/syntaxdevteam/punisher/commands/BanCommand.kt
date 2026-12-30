@@ -72,6 +72,7 @@ class BanCommand(private var plugin: PunisherX) : BasicCommand {
                     )
 
                     PunishmentCommandUtils.sendKickMessage(plugin, targetPlayer, "ban", "kick_message", placeholders)
+                    PunishmentLog.issued(plugin, uuid, placeholders, silent, options.mark)
                     PunishmentCommandUtils.sendSenderMessages(plugin, stack, "ban", "ban", placeholders, silent = silent)
                     plugin.actionExecutor.executeAction("banned", actionTarget(player, uuid), placeholders, silent = silent, mark = options.mark)
                     PunishmentCommandUtils.sendBroadcast(plugin, PermissionChecker.PermissionKey.SEE_BAN, "ban", "broadcast", placeholders, silent = silent)
