@@ -20,7 +20,6 @@ import org.bukkit.entity.Player
 class PunishmentChecker(private val plugin: PunisherX) : Listener {
 
     private val updateChecker = SyntaxCore.updateChecker
-    private val authorUseNotifier = AuthorUseNotifier(plugin)
 
     fun handlePlayerJoin(event: PlayerJoinEvent) {
         if (!plugin.isEnabled || plugin.punishmentChecker !== this) return
@@ -30,7 +29,6 @@ class PunishmentChecker(private val plugin: PunisherX) : Listener {
         val radius    = plugin.config.getDouble("jail.radius", 10.0)
         val jailLoc   = JailUtils.getJailLocation(plugin.config)
         
-        authorUseNotifier.notifyIfAuthor(player)
 
         val unjailLoc = JailUtils.getUnjailLocation(
             plugin.config,
